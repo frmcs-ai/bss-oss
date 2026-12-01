@@ -1,0 +1,24 @@
+nfvo-adapter "{{ .Release.Name }}" rolled out into namespace
+"{{ .Release.Namespace }}".
+
+NF lifecycle API (base path {{ .Values.config.nfvo.basePath }}):
+  http://{{ include "nfvo-adapter.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.service.httpPort }}{{ .Values.config.nfvo.basePath }}
+
+Endpoints:
+  GET  {{ .Values.config.nfvo.basePath }}/nfs
+  GET  {{ .Values.config.nfvo.basePath }}/nfs/{namespace}/{name}
+  POST {{ .Values.config.nfvo.basePath }}/nfs/{namespace}/{name}/scale
+  POST {{ .Values.config.nfvo.basePath }}/apps/{name}/sync
+  POST {{ .Values.config.nfvo.basePath }}/apps/{name}/rollback
+
+Scanning namespaces: {{ join ", " .Values.config.nfvo.namespaces }}
+NF label selector:   {{ .Values.config.nfvo.nfLabelSelector }}
+Argo CD integration: {{ .Values.config.argocd.enabled }} ({{ .Values.config.argocd.apiServer }})
+TMF688 fan-out:      {{ .Values.config.events.tmf688Url }}
+
+Authz note: this adapter TRUSTS its caller — role/authz is enforced at
+the portal BFF layer, not here.
+
+Smoke test:
+  kubectl -n {{ .Release.Namespace }} run nfvo-curl --rm -it --image=curlimages/curl --restart=Never -- \
+    curl -s http://{{ include "nfvo-adapter.fullname" . }}:{{ .Values.service.httpPort }}/healthz

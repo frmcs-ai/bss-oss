@@ -1,0 +1,18 @@
+service-ordering "{{ .Release.Name }}" rolled out into namespace
+"{{ .Release.Namespace }}".
+
+TMF641 Service Ordering API:
+  Base: http://{{ include "service-ordering.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.service.httpPort }}{{ .Values.config.tmf641.basePath }}
+
+Southbound / sideways targets:
+  - TMF664 activation : {{ .Values.config.south.provisioningGatewayUrl }}
+  - TMF633 catalog    : {{ .Values.config.decomposition.catalogUrl | default "(inline decomposition — catalog not wired)" }}
+  - TMF638 inventory  : {{ .Values.config.inventory.serviceInventoryUrl | default "(log-only — inventory not wired)" }}
+  - TMF688 events     : {{ .Values.config.events.tmf688Url }}
+
+Orchestrator: maxInFlight={{ .Values.config.orchestrator.maxInFlight }},
+compensation={{ .Values.config.orchestrator.compensation }}
+
+Smoke test:
+  kubectl -n {{ .Release.Namespace }} run so-curl --rm -it --image=curlimages/curl --restart=Never -- \
+    curl -s http://{{ include "service-ordering.fullname" . }}:{{ .Values.service.httpPort }}/healthz

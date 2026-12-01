@@ -1,0 +1,42 @@
+# 5G Core (sibling repo) Application. Argo points at the core's published
+# Helm chart (mmt-studio-5g6g-ha → deploy/helm/charts/mmt-5gc). Keeps the
+# BSS/OSS release and the core release on the same sync cadence and Project.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: mmt-5gc-dev
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: mmt-bss-oss
+  source:
+    repoURL: https://github.com/makemytechnology/mmt-studio-5g6g-ha.git
+    targetRevision: main
+    path: deploy/helm/charts/mmt-5gc
+    helm:
+      releaseName: mmt-5gc
+      # valueFiles are relative to the chart path above.
+      valueFiles:
+        - values/dev.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    # The core chart's NF config hardcodes mmt-5gc service DNS (mirrored
+    # from the kustomize base), so it must deploy into that namespace. A
+    # per-env core namespace would need the chart's DNS templated first.
+    namespace: mmt-5gc
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+      - PruneLast=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 5m
+  revisionHistoryLimit: 10

@@ -1,0 +1,16 @@
+service-catalog "{{ .Release.Name }}" rolled out into namespace
+"{{ .Release.Namespace }}".
+
+TMF633 Service Catalog API:
+  Base: http://{{ include "service-catalog.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.service.httpPort }}{{ .Values.config.tmf633.basePath }}
+
+Orderable lifecycle states: {{ join ", " .Values.config.lifecycle.orderableStates }}
+Read cache: {{ .Values.config.readPath.cache.enabled }} (ttl {{ .Values.config.readPath.cache.ttl }})
+TMF688 fan-out: {{ .Values.config.events.tmf688Url }}
+
+Wire service-ordering to this catalog by setting its
+`config.decomposition.catalogUrl` to the Base URL above.
+
+Smoke test:
+  kubectl -n {{ .Release.Namespace }} run cat-curl --rm -it --image=curlimages/curl --restart=Never -- \
+    curl -s http://{{ include "service-catalog.fullname" . }}:{{ .Values.service.httpPort }}/healthz

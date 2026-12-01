@@ -1,0 +1,42 @@
+dependencies:
+- name: provisioning-gateway
+  repository: file://../provisioning-gateway
+  version: 0.1.0
+- name: charging-mediation
+  repository: file://../charging-mediation
+  version: 0.1.0
+- name: mns-northbound
+  repository: file://../mns-northbound
+  version: 0.1.0
+- name: intent-oss
+  repository: file://../intent-oss
+  version: 0.1.0
+- name: service-ordering
+  repository: file://../service-ordering
+  version: 0.1.0
+- name: event-management
+  repository: file://../event-management
+  version: 0.1.0
+- name: service-catalog
+  repository: file://../service-catalog
+  version: 0.1.0
+- name: service-inventory
+  repository: file://../service-inventory
+  version: 0.1.0
+- name: product-catalog
+  repository: file://../product-catalog
+  version: 0.1.0
+- name: product-ordering
+  repository: file://../product-ordering
+  version: 0.1.0
+- name: exporters
+  repository: file://../exporters
+  version: 0.1.0
+- name: portal
+  repository: file://../portal
+  version: 0.1.0
+- name: swlcm
+  repository: file://../swlcm
+  version: 0.2.0
+digest: sha256:eb6d471e2f21958394613136547a5d8128cf183d5510c0afd47d3b5872ec606d
+generated: "2026-08-28T21:45:38.732914174Z"

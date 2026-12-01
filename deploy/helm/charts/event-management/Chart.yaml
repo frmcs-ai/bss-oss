@@ -1,0 +1,24 @@
+apiVersion: v2
+name: event-management
+description: |
+  The single event spine (TMF688 + VES 7.x ingest). Validates and wraps
+  VES events as TMF688, fans out to filtered hub subscribers with
+  retry/park semantics, and keeps a short replay buffer. Every component
+  in the studio publishes here; consumers never tap side channels.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.27.0-0"
+keywords:
+  - 5g
+  - oss
+  - tmforum
+  - tmf688
+  - ves
+  - events
+home: https://github.com/makemytechnology/mmt-studio-bss-oss
+sources:
+  - https://github.com/makemytechnology/mmt-studio-bss-oss/tree/main/impl/oss/event-management
+maintainers:
+  - name: MakeMyTechnology
+    email: support@makemytechnology.com

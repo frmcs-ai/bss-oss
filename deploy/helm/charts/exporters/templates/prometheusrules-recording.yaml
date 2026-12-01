@@ -1,0 +1,64 @@
+{{- if .Values.prometheusRules.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "exporters.fullname" . }}-recording
+  namespace: {{ include "exporters.namespace" . }}
+  labels:
+    {{- include "exporters.labels" . | nindent 4 }}
+    {{- with .Values.prometheusRules.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  groups:
+    - name: mmt.bss-oss.recording
+      interval: 30s
+      rules:
+        # ------------- provisioning-gateway -------------
+        - record: pgw:tmf664_requests:rate5m
+          expr: sum by (code) (rate(provisioning_gateway_tmf664_total[5m]))
+        - record: pgw:nudr_writes:rate5m
+          expr: sum by (op, code) (rate(provisioning_gateway_nudr_write_total[5m]))
+        - record: pgw:tmf664_duration_seconds:p99_5m
+          expr: |
+            histogram_quantile(0.99,
+              sum by (le) (rate(provisioning_gateway_tmf664_duration_seconds_bucket[5m])))
+
+        # ------------- charging-mediation -------------
+        - record: cm:nchf_ccr:rate5m
+          expr: sum by (path, code) (rate(charging_mediation_nchf_ccr_total[5m]))
+        - record: cm:nchf_ccr_duration_seconds:p99_5m
+          expr: |
+            histogram_quantile(0.99,
+              sum by (path, le) (rate(charging_mediation_nchf_ccr_duration_seconds_bucket[5m])))
+        - record: cm:nchf_ccr_duration_seconds:p50_5m
+          expr: |
+            histogram_quantile(0.50,
+              sum by (path, le) (rate(charging_mediation_nchf_ccr_duration_seconds_bucket[5m])))
+        - record: cm:cdr_offline:rate5m
+          expr: sum (rate(charging_mediation_cdr_offline_total[5m]))
+        - record: cm:grant_queue_depth:max5m
+          expr: max_over_time(charging_mediation_grant_queue_depth[5m])
+
+        # ------------- mns-northbound -------------
+        - record: mns:requests:rate5m
+          expr: sum by (mns, code) (rate(mns_northbound_requests_total[5m]))
+        - record: mns:alarm_cache_used_ratio
+          expr: mns_northbound_alarm_cache_used / mns_northbound_alarm_cache_capacity
+
+        # ------------- 5G core (per-NF) -------------
+        - record: nf:up:by_nf
+          expr: max by (nf, namespace) (up{job=~"5gc-.*"})
+
+    - name: mmt.bss-oss.recording.slice
+      interval: 1m
+      rules:
+        # Per-slice (S-NSSAI) request shape — emitted by the 5G core
+        # NFs with sst/sd labels.
+        - record: slice:registered_subscribers
+          expr: sum by (sst, sd) (amf_registered_ue)
+        - record: slice:active_sessions
+          expr: sum by (sst, sd) (smf_active_pdu_sessions)
+        - record: slice:upf_throughput_bps
+          expr: sum by (sst, sd) (rate(upf_bytes_total[1m])) * 8
+{{- end }}

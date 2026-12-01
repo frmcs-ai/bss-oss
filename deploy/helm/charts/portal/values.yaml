@@ -1,0 +1,178 @@
+image:
+  registry: ghcr.io/makemytechnology
+  repository: portal
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+replicaCount: 2
+
+service:
+  type: ClusterIP
+  port: 3000
+  annotations: {}
+
+ingress:
+  enabled: true
+  className: ""
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    # SSE: keep the alarm stream alive.
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+  hosts:
+    - host: portal.bss-oss.local
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+# Application config rendered into the runtime env. Auth secrets
+# live in a separate Secret rendered if .Values.auth.secret.create.
+config:
+  appName: "MMT Studio BSS/OSS"
+  defaultLocale: "en"
+  supportedLocales: "en,ar"
+  grafanaOrigin: ""
+  dashboards:
+    bss: "mmt-bss-overview"
+    slice: "mmt-slice-overview"
+    mns: "mmt-mns-overview"
+  prometheusUrl: "http://prometheus-operated.observability.svc.cluster.local:9090"
+  mnsNorthboundUrl: "http://mns-northbound.bss-oss.svc.cluster.local:8080"
+  softwareLifecycle:
+    url: "http://mmt-bss-oss-swlcm.bss-oss.svc.cluster.local:8080"
+  tmf:
+    eventMgmtUrl: "http://event-management.bss-oss.svc.cluster.local:8080/tmf-api/event/v4"
+    incidentMgmtUrl: ""
+    troubleTicketUrl: ""
+    serviceProblemUrl: ""
+    serviceTestUrl: ""
+
+auth:
+  # If `secret.create` is true, the chart renders a Secret named
+  # `<release>-portal-auth` populated from the inline values below.
+  # In real ops, set `secret.create: false` and point
+  # `existingSecret` at an ExternalSecret synced from your vault.
+  secret:
+    create: true
+    name: ""
+  existingSecret: ""
+  # The values below are placeholders so `helm template` succeeds in
+  # CI. Override per env.
+  authSecret: "please-generate-with-openssl-rand-hex-32"
+  keycloak:
+    clientId: "mmt-portal"
+    clientSecret: ""
+    issuer: ""
+
+softwareLifecycle:
+  existingSecret: "swlcm-credentials"
+  apiTokenKey: api-token
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+  automountServiceAccountToken: false
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 1000m
+    memory: 768Mi
+
+probes:
+  liveness:
+    path: /api/health
+    initialDelaySeconds: 15
+    periodSeconds: 10
+    failureThreshold: 3
+  readiness:
+    path: /api/health
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    failureThreshold: 3
+
+terminationGracePeriodSeconds: 30
+
+metrics:
+  # Next.js doesn't expose Prometheus metrics out of the box; the
+  # portal ships a /metrics sidecar contract that downstream observers
+  # can scrape once next-metrics is wired in. For now, scrape only if
+  # explicitly enabled.
+  enabled: false
+  serviceMonitor:
+    enabled: false
+    namespace: ""
+    interval: 30s
+    scrapeTimeout: 10s
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 8
+  targetCPUUtilizationPercentage: 70
+
+networkPolicy:
+  enabled: true
+  ingress:
+    fromNamespaces:
+      - ingress-nginx
+      - argocd
+  egress:
+    allowDNS: true
+    toCidrs: []
+    toServices:
+      - namespace: bss-oss
+        name: mns-northbound
+        port: 8080
+      - namespace: bss-oss
+        name: event-management
+        port: 8080
+      - namespace: observability
+        name: prometheus-operated
+        port: 9090
+      # IdP egress — CIDR-allowed by default since the IdP host may
+      # be off-cluster. Set toCidrs in overlay for stricter policy.
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: topology.kubernetes.io/zone
+    whenUnsatisfiable: ScheduleAnyway
+    labelSelector:
+      matchLabels:
+        app.kubernetes.io/name: portal
+
+extraVolumes: []
+extraVolumeMounts: []
+extraEnv: []

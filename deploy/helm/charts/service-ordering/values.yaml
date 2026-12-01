@@ -1,0 +1,172 @@
+image:
+  registry: ghcr.io/makemytechnology
+  repository: service-ordering
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+replicaCount: 2
+
+config:
+  tmf641:
+    bind: "0.0.0.0:8080"
+    basePath: "/tmf-api/serviceOrdering/v4"
+  authn:
+    mode: "oauth2"
+    issuerUrl: "https://idp.operator.example/realms/oss"
+    audiences:
+      - "service-ordering"
+  orchestrator:
+    # Order + item state store; swap to postgres via env overlay for HA.
+    store:
+      driver: "embedded"
+      path: "/var/lib/service-ordering/store"
+    # Per-item dispatch: max concurrent southbound activations.
+    maxInFlight: 32
+    # Compensation on item failure: cancel dependents + deactivate
+    # already-activated siblings in the same atomic group.
+    compensation: true
+  decomposition:
+    # CFS→RFS spec tree lookups (TMF633). Empty = inline decomposition
+    # from the order payload (dev shortcut).
+    catalogUrl: "http://service-catalog.bss-oss.svc.cluster.local:8080/tmf-api/serviceCatalogManagement/v4"
+  south:
+    # RFS activation target (TMF664).
+    provisioningGatewayUrl: "http://provisioning-gateway.bss-oss.svc.cluster.local:8080/tmf-api/resourceFunctionActivation/v4"
+  inventory:
+    # Completed services recorded here (TMF638). Empty = log-only.
+    serviceInventoryUrl: "http://service-inventory.bss-oss.svc.cluster.local:8080/tmf-api/serviceInventoryManagement/v4"
+  events:
+    tmf688Url: "http://event-management.bss-oss.svc.cluster.local:8080/tmf-api/event/v4"
+  observability:
+    logLevel: info
+    logFormat: json
+    metricsBind: "0.0.0.0:9100"
+    tracing:
+      enabled: true
+      otlpEndpoint: "http://otel-collector.observability.svc.cluster.local:4317"
+
+service:
+  type: ClusterIP
+  httpPort: 8080
+  metricsPort: 9100
+  annotations: {}
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+  automountServiceAccountToken: false
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 1000m
+    memory: 512Mi
+
+probes:
+  liveness:
+    path: /healthz
+    initialDelaySeconds: 20
+    periodSeconds: 10
+    failureThreshold: 3
+  readiness:
+    path: /readyz
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    failureThreshold: 3
+
+terminationGracePeriodSeconds: 60
+
+# PVC for the embedded order store. With the postgres driver this stays
+# disabled and state lives in the database instead.
+persistence:
+  enabled: true
+  storageClass: ""
+  accessModes:
+    - ReadWriteOnce
+  size: 5Gi
+  mountPath: /var/lib/service-ordering/store
+
+metrics:
+  enabled: true
+  serviceMonitor:
+    enabled: true
+    namespace: ""
+    interval: 30s
+    scrapeTimeout: 10s
+    labels: {}
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+
+networkPolicy:
+  enabled: true
+  ingress:
+    # Order producers: product-ordering (BSS), intent-oss, portal.
+    fromNamespaces:
+      - bss-oss
+      - argocd
+  egress:
+    allowDNS: true
+    toCidrs: []
+    toServices:
+      - namespace: bss-oss
+        name: provisioning-gateway
+        port: 8080
+      - namespace: bss-oss
+        name: service-catalog
+        port: 8080
+      - namespace: bss-oss
+        name: service-inventory
+        port: 8080
+      - namespace: bss-oss
+        name: event-management
+        port: 8080
+      - namespace: observability
+        name: otel-collector
+        port: 4317
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: topology.kubernetes.io/zone
+    whenUnsatisfiable: ScheduleAnyway
+    labelSelector:
+      matchLabels:
+        app.kubernetes.io/name: service-ordering
+
+extraVolumes: []
+extraVolumeMounts: []
+extraEnv: []

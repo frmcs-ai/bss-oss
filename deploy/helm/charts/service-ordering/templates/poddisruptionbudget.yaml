@@ -1,0 +1,14 @@
+{{- if .Values.podDisruptionBudget.enabled }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "service-ordering.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "service-ordering.labels" . | nindent 4 }}
+spec:
+  minAvailable: {{ .Values.podDisruptionBudget.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "service-ordering.selectorLabels" . | nindent 6 }}
+{{- end }}

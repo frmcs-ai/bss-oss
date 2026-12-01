@@ -1,0 +1,62 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "exporters.fullname" . }}-probable-cause-map
+  namespace: {{ include "exporters.namespace" . }}
+  labels:
+    {{- include "exporters.labels" . | nindent 4 }}
+data:
+  # Maps Prometheus alert names to TS 28.545 probableCause values so
+  # the same incident appears identically in the open-source NOC path
+  # (Alertmanager) and the 3GPP NOC path (mns-northbound/fault).
+  probable-cause-map.yaml: |
+    version: 1
+    spec: "3GPP TS 28.545 Rel-19"
+    mappings:
+      ChargingOnlineLatencyHigh:
+        probableCause: performanceDegraded
+        specificProblem: "Online Nchf CCR p99 above SLO"
+        perceivedSeverity: critical
+        eventType: qualityOfServiceAlarm
+
+      ChargingOnlineErrorRateHigh:
+        probableCause: applicationSubsystemFailure
+        specificProblem: "Online Nchf CCR error rate above 1%"
+        perceivedSeverity: critical
+        eventType: processingErrorAlarm
+
+      ChargingOfflineCdrBacklog:
+        probableCause: thresholdCrossed
+        specificProblem: "Offline CDR backlog"
+        perceivedSeverity: minor
+        eventType: qualityOfServiceAlarm
+
+      ProvisioningGatewayActivationErrors:
+        probableCause: subscriberDataInconsistency
+        specificProblem: "TMF664 activation failure rate"
+        perceivedSeverity: critical
+        eventType: processingErrorAlarm
+
+      ProvisioningGatewayDriftDetected:
+        probableCause: subscriberDataInconsistency
+        specificProblem: "TMF638 ↔ Nudr drift detected"
+        perceivedSeverity: warning
+        eventType: integrityViolation
+
+      MnSNorthboundDown:
+        probableCause: lossOfRemoteCommunication
+        specificProblem: "TS 28.532 producer unreachable"
+        perceivedSeverity: critical
+        eventType: communicationsAlarm
+
+      AlarmCacheNearCapacity:
+        probableCause: thresholdCrossed
+        specificProblem: "Fault MnS alarm cache > 90%"
+        perceivedSeverity: minor
+        eventType: qualityOfServiceAlarm
+
+      FiveGCoreNFDown:
+        probableCause: underlyingResourceUnavailable
+        specificProblem: "5G core NF unreachable"
+        perceivedSeverity: critical
+        eventType: communicationsAlarm

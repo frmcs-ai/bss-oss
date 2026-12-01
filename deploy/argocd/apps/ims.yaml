@@ -1,0 +1,44 @@
+# IMS core (sibling repo) Application. Argo points at the IMS core's
+# published Helm chart (mmt-ims-core → deploy/helm/mmt-ims). Same
+# Project and sync cadence as the 5G core and the BSS/OSS umbrella so
+# the three releases move together. The BSS/OSS-side integration
+# seams this deployment feeds: charging-mediation (Nchf voice
+# charging from the S-CSCF), mns-northbound (FaultMnS alarms +
+# ProvMnS MOIs from every IMS NF), provisioning-gateway (TMF664 `ims`
+# characteristic → HSS /provision) — see docs/features/ims-integration.md.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: mmt-ims-dev
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: mmt-bss-oss
+  source:
+    repoURL: https://github.com/Makemytechnology/mmt-ims-core.git
+    targetRevision: main
+    path: deploy/helm/mmt-ims
+    helm:
+      releaseName: mmt-ims
+  destination:
+    server: https://kubernetes.default.svc
+    # The NetworkPolicy peers in charging-mediation, mns-northbound,
+    # and provisioning-gateway name the `ims` namespace explicitly —
+    # keep them in lockstep if this ever moves.
+    namespace: ims
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+      - PruneLast=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 5m
+  revisionHistoryLimit: 10

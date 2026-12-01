@@ -1,0 +1,183 @@
+image:
+  registry: ghcr.io/makemytechnology
+  repository: mns-northbound
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+replicaCount: 2
+
+config:
+  mns:
+    bind: "0.0.0.0:8080"
+    basePath: "/3GPPManagement"
+    services:
+      provisioning:
+        enabled: true   # TS 28.532 §11.1
+      fault:
+        enabled: true   # TS 28.532 §11.2
+      performance:
+        enabled: true   # TS 28.532 §11.3
+    nrmVersion: "Rel-19"  # TS 28.541
+  authn:
+    # The TS 28.532 stage-3 binding allows OAuth2 client credentials
+    # against the operator's IdP. Override per env.
+    mode: "oauth2"
+    issuerUrl: "https://idp.operator.example/realms/oss"
+    audiences:
+      - "mns-northbound"
+  fault:
+    cache:
+      maxEvents: 100000
+      retention: "72h"
+    notification:
+      # Subscribers receive alarm notifications over webhook per
+      # TS 28.532 §11.2.2.
+      maxSubscribers: 64
+    # Cross-fan-out: every fault MnS notification ALSO emits a TMF688
+    # event so the OSS ecosystem sees one event spine.
+    tmf688Url: "http://event-management.bss-oss.svc.cluster.local:8080/tmf-api/event/v4"
+  performance:
+    measurementFiles:
+      enabled: true
+      path: "/var/lib/mns/perfFiles"
+      rollover: "15m"     # TS 28.550 granularity period
+      format: "xml"       # 28.550 supports XML/JSON; XML is canonical
+    # Same fan-out as fault.
+    tmf688Url: "http://event-management.bss-oss.svc.cluster.local:8080/tmf-api/event/v4"
+  provisioning:
+    inventoryUrl: "http://resource-inventory.bss-oss.svc.cluster.local:8080/tmf-api/resourceInventoryManagement/v4"
+    # Where MOI writes land — provisioning-gateway is the owner.
+    pgwUrl: "http://provisioning-gateway.bss-oss.svc.cluster.local:8080/tmf-api/resourceFunctionActivation/v4"
+  observability:
+    logLevel: info
+    logFormat: json
+    metricsBind: "0.0.0.0:9100"
+    tracing:
+      enabled: true
+      otlpEndpoint: "http://otel-collector.observability.svc.cluster.local:4317"
+
+service:
+  type: ClusterIP
+  httpPort: 8080
+  metricsPort: 9100
+  annotations: {}
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+  automountServiceAccountToken: false
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 256Mi
+  limits:
+    cpu: 1500m
+    memory: 1Gi
+
+probes:
+  liveness:
+    path: /healthz
+    initialDelaySeconds: 20
+    periodSeconds: 10
+    failureThreshold: 3
+  readiness:
+    path: /readyz
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    failureThreshold: 3
+
+terminationGracePeriodSeconds: 60
+
+# PVC for measurement files (TS 28.552 / TS 28.550 file-based output).
+# Downstream NOC or exporters/ sidecar tails this volume.
+persistence:
+  enabled: true
+  storageClass: ""
+  accessModes:
+    - ReadWriteMany
+  size: 50Gi
+  mountPath: /var/lib/mns/perfFiles
+
+metrics:
+  enabled: true
+  serviceMonitor:
+    enabled: true
+    namespace: ""
+    interval: 30s
+    scrapeTimeout: 10s
+    labels: {}
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 8
+  targetCPUUtilizationPercentage: 70
+
+networkPolicy:
+  enabled: true
+  ingress:
+    # Vendor NOC tools (Netcracker, NetAct, ENM) typically live in
+    # their own namespace; add it to the list here.
+    fromNamespaces:
+      - oss-noc
+      - ims          # IMS core NFs (FaultMnS alarms + ProvMnS MOIs)
+      - bss-oss
+      - argocd
+  egress:
+    allowDNS: true
+    toCidrs: []
+    toServices:
+      - namespace: bss-oss
+        name: event-management
+        port: 8080
+      - namespace: bss-oss
+        name: resource-inventory
+        port: 8080
+      - namespace: bss-oss
+        name: provisioning-gateway
+        port: 8080
+      - namespace: observability
+        name: otel-collector
+        port: 4317
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: topology.kubernetes.io/zone
+    whenUnsatisfiable: ScheduleAnyway
+    labelSelector:
+      matchLabels:
+        app.kubernetes.io/name: mns-northbound
+
+extraVolumes: []
+extraVolumeMounts: []
+extraEnv: []

@@ -1,0 +1,179 @@
+image:
+  registry: ghcr.io/makemytechnology
+  repository: intent-oss
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+replicaCount: 2
+
+config:
+  tmf921:
+    bind: "0.0.0.0:8080"
+    basePath: "/tmf-api/intent/v4"
+  authn:
+    # Same OAuth2 client-credentials posture as the rest of the stack.
+    mode: "oauth2"
+    issuerUrl: "https://idp.operator.example/realms/oss"
+    audiences:
+      - "intent-oss"
+  lifecycle:
+    # Intent state machine per TMF921; state is owned exclusively here.
+    store:
+      driver: "embedded"          # swap to postgres via env overlay when HA matters
+      path: "/var/lib/intent/store"
+  decomposition:
+    # Service-scoped expectations → TMF641 service orders.
+    serviceOrderingUrl: "http://service-ordering.bss-oss.svc.cluster.local:8080/tmf-api/serviceOrdering/v4"
+    # RAN/core-scoped expectations → TS 28.312 Intent MOIs through the
+    # Provisioning MnS exposed by mns-northbound.
+    mnsUrl: "http://mns-northbound.bss-oss.svc.cluster.local:8080/3GPPManagement"
+    intentNrmRelease: "Rel-19"    # TS 28.312
+  assessment:
+    # ZSM 016 fulfilment loop — see impl/oss/intent-oss/closed-loop/loop-def.yaml
+    prometheusUrl: "http://prometheus-operated.observability.svc.cluster.local:9090"
+    evaluationInterval: "60s"
+    # Consecutive misses per expectation before the loop escalates to
+    # the incident path (AN L3 bound).
+    escalateAfterMisses: 3
+    reporting:
+      # TMF921 intentReport cadence: emit on state change plus this period.
+      periodic: "5m"
+  conflicts:
+    detection: true
+    policy: "reject"              # reject | negotiate — keep reject until soak
+  events:
+    # Every lifecycle transition fans out on the shared event spine.
+    tmf688Url: "http://event-management.bss-oss.svc.cluster.local:8080/tmf-api/event/v4"
+  observability:
+    logLevel: info
+    logFormat: json
+    metricsBind: "0.0.0.0:9100"
+    tracing:
+      enabled: true
+      otlpEndpoint: "http://otel-collector.observability.svc.cluster.local:4317"
+
+service:
+  type: ClusterIP
+  httpPort: 8080
+  metricsPort: 9100
+  annotations: {}
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+  automountServiceAccountToken: false
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 1000m
+    memory: 512Mi
+
+probes:
+  liveness:
+    path: /healthz
+    initialDelaySeconds: 20
+    periodSeconds: 10
+    failureThreshold: 3
+  readiness:
+    path: /readyz
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    failureThreshold: 3
+
+terminationGracePeriodSeconds: 60
+
+# PVC for the embedded intent store. With the postgres driver this stays
+# disabled and state lives in the database instead.
+persistence:
+  enabled: true
+  storageClass: ""
+  accessModes:
+    - ReadWriteOnce
+  size: 5Gi
+  mountPath: /var/lib/intent/store
+
+metrics:
+  enabled: true
+  serviceMonitor:
+    enabled: true
+    namespace: ""
+    interval: 30s
+    scrapeTimeout: 10s
+    labels: {}
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+
+networkPolicy:
+  enabled: true
+  ingress:
+    # Intent producers: the portal, BSS intent originators, and Argo.
+    fromNamespaces:
+      - bss-oss
+      - argocd
+  egress:
+    allowDNS: true
+    toCidrs: []
+    toServices:
+      - namespace: bss-oss
+        name: service-ordering
+        port: 8080
+      - namespace: bss-oss
+        name: mns-northbound
+        port: 8080
+      - namespace: bss-oss
+        name: event-management
+        port: 8080
+      - namespace: observability
+        name: prometheus-operated
+        port: 9090
+      - namespace: observability
+        name: otel-collector
+        port: 4317
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: topology.kubernetes.io/zone
+    whenUnsatisfiable: ScheduleAnyway
+    labelSelector:
+      matchLabels:
+        app.kubernetes.io/name: intent-oss
+
+extraVolumes: []
+extraVolumeMounts: []
+extraEnv: []

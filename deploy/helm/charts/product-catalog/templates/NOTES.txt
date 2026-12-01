@@ -1,0 +1,16 @@
+product-catalog "{{ .Release.Name }}" rolled out into namespace
+"{{ .Release.Namespace }}".
+
+TMF620 Product Catalog API:
+  Base: http://{{ include "product-catalog.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.service.httpPort }}{{ .Values.config.tmf620.basePath }}
+
+Orderable lifecycle states: {{ join ", " .Values.config.lifecycle.orderableStates }}
+CFS href validation against: {{ .Values.config.refs.serviceCatalogUrl }}
+TMF688 fan-out: {{ .Values.config.events.tmf688Url }}
+
+productOfferingPrice is the single rating authority — point
+charging-mediation's rating input at the Base URL above.
+
+Smoke test:
+  kubectl -n {{ .Release.Namespace }} run pc-curl --rm -it --image=curlimages/curl --restart=Never -- \
+    curl -s http://{{ include "product-catalog.fullname" . }}:{{ .Values.service.httpPort }}/healthz

@@ -1,0 +1,24 @@
+apiVersion: v2
+name: service-inventory
+description: |
+  Service instance inventory (TMF638). Run-time record of what *is*:
+  service-ordering is the single writer, everything else reads —
+  reconciliation (provisioning-gateway drift sweep), assurance, and the
+  portal. Every record carries order/intent provenance; changes are
+  evented on the TMF688 spine.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.27.0-0"
+keywords:
+  - 5g
+  - oss
+  - tmforum
+  - tmf638
+  - service-inventory
+home: https://github.com/makemytechnology/mmt-studio-bss-oss
+sources:
+  - https://github.com/makemytechnology/mmt-studio-bss-oss/tree/main/impl/oss/service-inventory
+maintainers:
+  - name: MakeMyTechnology
+    email: support@makemytechnology.com

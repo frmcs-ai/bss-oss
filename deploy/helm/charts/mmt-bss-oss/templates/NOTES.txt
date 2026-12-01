@@ -1,0 +1,25 @@
+MMT Studio BSS/OSS — release "{{ .Release.Name }}" installed into
+namespace "{{ .Release.Namespace }}".
+
+Components enabled:
+{{- if index .Values "provisioning-gateway" "enabled" }}
+  - provisioning-gateway   (TMF664 ↔ Nudr/Nudm)
+{{- end }}
+{{- if index .Values "charging-mediation" "enabled" }}
+  - charging-mediation     (Nchf ↔ TMF635/654/677/678)
+{{- end }}
+{{- if index .Values "mns-northbound" "enabled" }}
+  - mns-northbound         (3GPP TS 28.532 MnS)
+{{- end }}
+{{- if index .Values "exporters" "enabled" }}
+  - exporters              (Prometheus / Alertmanager / Grafana rules)
+{{- end }}
+{{- if index .Values "portal" "enabled" }}
+  - portal                 (operator-grade UI; NOC live)
+{{- end }}
+
+Verify rollout:
+  kubectl -n {{ .Release.Namespace }} get deploy,svc,servicemonitor
+
+Tail logs:
+  kubectl -n {{ .Release.Namespace }} logs -l app.kubernetes.io/instance={{ .Release.Name }} -f --tail=100

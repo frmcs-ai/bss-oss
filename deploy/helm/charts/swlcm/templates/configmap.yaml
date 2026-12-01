@@ -1,0 +1,27 @@
+{{- if not (regexMatch "^sha256:[a-f0-9]{64}$" .Values.image.digest) }}{{ fail "swlcm.image.digest must be an immutable sha256 digest" }}{{ end }}
+{{- if ne (int .Values.replicaCount) 1 }}{{ fail "swlcm.replicaCount must remain 1 while the single-writer file repository is selected" }}{{ end }}
+{{- if not .Values.credentials.existingSecret }}{{ fail "swlcm.credentials.existingSecret is required" }}{{ end }}
+{{- if eq (len .Values.executors) 0 }}{{ fail "swlcm.executors must contain at least one explicit domain executor" }}{{ end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "swlcm.fullname" . }}
+  labels: {{- include "swlcm.labels" . | nindent 4 }}
+data:
+  executors.json: |
+    {
+      "schemaVersion": "mmt.swlcm-executors/v1",
+      "executors": [
+      {{- range $index, $executor := .Values.executors }}{{ if $index }},{{ end }}
+        {
+          "id": {{ required "executor.id is required" $executor.id | quote }},
+          "targetKind": {{ required "executor.targetKind is required" $executor.targetKind | quote }},
+          "baseURL": {{ required "executor.baseURL is required" $executor.baseURL | quote }},
+          "bearerTokenFile": {{ printf "/var/run/secrets/swlcm/%s" (required "executor.bearerTokenKey is required" $executor.bearerTokenKey) | quote }},
+          "timeout": {{ required "executor.timeout is required" $executor.timeout | quote }},
+          "responseMaxBytes": {{ required "executor.responseMaxBytes is required" $executor.responseMaxBytes | int64 }},
+          "allowLoopbackHTTP": {{ required "executor.allowLoopbackHTTP must be explicit" (toString $executor.allowLoopbackHTTP) }}
+        }
+      {{- end }}
+      ]
+    }

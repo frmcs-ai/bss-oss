@@ -1,0 +1,81 @@
+# Umbrella values. Each subchart honours its own values block; toggle
+# components on/off with the .enabled flag. Env overlays in
+# ../../values/<env>.yaml override these.
+
+global:
+  imageRegistry: ghcr.io/makemytechnology
+  imagePullSecrets: []
+  imagePullPolicy: IfNotPresent
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    runAsGroup: 65532
+    fsGroup: 65532
+    seccompProfile:
+      type: RuntimeDefault
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop: ["ALL"]
+  metrics:
+    enabled: true
+    serviceMonitor:
+      enabled: true
+      namespace: ""
+      labels: {}
+      interval: 30s
+  networkPolicy:
+    enabled: true
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+  # Shared 5G core endpoints consumed by multiple subcharts.
+  core:
+    nrf:
+      url: http://nrf.5gc.svc.cluster.local:8080
+    udr:
+      url: http://udr.5gc.svc.cluster.local:8080
+    udm:
+      url: http://udm.5gc.svc.cluster.local:8080
+    chf:
+      url: http://chf.5gc.svc.cluster.local:8080
+
+provisioning-gateway:
+  enabled: true
+
+charging-mediation:
+  enabled: true
+
+mns-northbound:
+  enabled: true
+
+intent-oss:
+  enabled: true
+
+service-ordering:
+  enabled: true
+
+event-management:
+  enabled: true
+
+service-catalog:
+  enabled: true
+
+service-inventory:
+  enabled: true
+
+product-catalog:
+  enabled: true
+
+product-ordering:
+  enabled: true
+
+exporters:
+  enabled: true
+
+portal:
+  enabled: true
+
+swlcm:
+  enabled: true

@@ -1,0 +1,24 @@
+apiVersion: v2
+name: provisioning-gateway
+description: |
+  OSS provisioning gateway: TMF664 (Resource Function Activation &
+  Configuration) north ↔ 3GPP Nudr (TS 29.504/505) and Nudm
+  (TS 29.503) south. Translates BSS-driven activations into
+  subscriber-data writes in the 5G core.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.27.0-0"
+keywords:
+  - 5g
+  - oss
+  - tmf664
+  - nudr
+  - nudm
+  - provisioning
+home: https://github.com/makemytechnology/mmt-studio-bss-oss
+sources:
+  - https://github.com/makemytechnology/mmt-studio-bss-oss/tree/main/impl/oss/provisioning-gateway
+maintainers:
+  - name: MakeMyTechnology
+    email: support@makemytechnology.com

@@ -1,0 +1,25 @@
+apiVersion: v2
+name: exporters
+description: |
+  Open-source NOC packaging of the BSS/OSS + 5G core telemetry:
+  Prometheus recording + alert + SLO rules, Alertmanager routing,
+  Grafana dashboards, Promtail/Vector log scrape configs, and the
+  TS 28.545 probable-cause map that pairs Prometheus alerts with
+  the equivalent mns-northbound fault notification.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.27.0-0"
+keywords:
+  - 5g
+  - oss
+  - observability
+  - prometheus
+  - grafana
+  - alertmanager
+home: https://github.com/makemytechnology/mmt-studio-bss-oss
+sources:
+  - https://github.com/makemytechnology/mmt-studio-bss-oss/tree/main/impl/oss/exporters
+maintainers:
+  - name: MakeMyTechnology
+    email: support@makemytechnology.com

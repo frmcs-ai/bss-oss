@@ -1,0 +1,153 @@
+{{- if .Values.grafana.dashboards.enabled }}
+{{- $sidecarLabel := .Values.grafana.dashboards.sidecarLabel -}}
+{{- $folder := .Values.grafana.dashboards.folderAnnotation -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "exporters.fullname" . }}-dash-bss-overview
+  namespace: {{ include "exporters.namespace" . }}
+  labels:
+    {{- include "exporters.labels" . | nindent 4 }}
+    {{ $sidecarLabel.key }}: {{ $sidecarLabel.value | quote }}
+  annotations:
+    {{ $folder.key }}: {{ $folder.value | quote }}
+data:
+  bss-overview.json: |
+    {
+      "title": "MMT BSS — Charging & Provisioning Overview",
+      "uid": "mmt-bss-overview",
+      "schemaVersion": 39,
+      "timezone": "",
+      "time": { "from": "now-1h", "to": "now" },
+      "refresh": "30s",
+      "tags": ["mmt", "bss", "charging", "provisioning"],
+      "panels": [
+        {
+          "id": 1, "type": "stat", "title": "Online CCR p99 (target < 100ms)",
+          "gridPos": { "h": 6, "w": 6, "x": 0, "y": 0 },
+          "targets": [
+            { "expr": "cm:nchf_ccr_duration_seconds:p99_5m{path=\"online\"}", "refId": "A" }
+          ],
+          "fieldConfig": { "defaults": { "unit": "s",
+            "thresholds": { "mode": "absolute", "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 0.05 },
+              { "color": "red", "value": 0.1 } ] } } }
+        },
+        {
+          "id": 2, "type": "stat", "title": "Online CCR success rate",
+          "gridPos": { "h": 6, "w": 6, "x": 6, "y": 0 },
+          "targets": [
+            { "expr": "sum(rate(charging_mediation_nchf_ccr_total{path=\"online\",code=~\"2..\"}[5m])) / sum(rate(charging_mediation_nchf_ccr_total{path=\"online\"}[5m]))", "refId": "A" }
+          ],
+          "fieldConfig": { "defaults": { "unit": "percentunit" } }
+        },
+        {
+          "id": 3, "type": "timeseries", "title": "TMF664 activations by code",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
+          "targets": [
+            { "expr": "pgw:tmf664_requests:rate5m", "legendFormat": "code={{ "{{code}}" }}", "refId": "A" }
+          ]
+        },
+        {
+          "id": 4, "type": "timeseries", "title": "Offline CDR ingest rate",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 14 },
+          "targets": [
+            { "expr": "cm:cdr_offline:rate5m", "refId": "A" }
+          ]
+        },
+        {
+          "id": 5, "type": "timeseries", "title": "Nudr write outcomes",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 6 },
+          "targets": [
+            { "expr": "pgw:nudr_writes:rate5m", "legendFormat": "{{ "{{op}}/{{code}}" }}", "refId": "A" }
+          ]
+        }
+      ]
+    }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "exporters.fullname" . }}-dash-slice
+  namespace: {{ include "exporters.namespace" . }}
+  labels:
+    {{- include "exporters.labels" . | nindent 4 }}
+    {{ $sidecarLabel.key }}: {{ $sidecarLabel.value | quote }}
+  annotations:
+    {{ $folder.key }}: {{ $folder.value | quote }}
+data:
+  slice-overview.json: |
+    {
+      "title": "MMT 5G — Per-Slice KPI (TS 28.554)",
+      "uid": "mmt-slice-overview",
+      "schemaVersion": 39,
+      "timezone": "",
+      "time": { "from": "now-6h", "to": "now" },
+      "refresh": "1m",
+      "tags": ["mmt", "5g", "slice", "ts28554"],
+      "templating": {
+        "list": [
+          { "name": "sst", "type": "query", "query": "label_values(slice:registered_subscribers, sst)", "refresh": 2 },
+          { "name": "sd",  "type": "query", "query": "label_values(slice:registered_subscribers{sst=\"$sst\"}, sd)", "refresh": 2 }
+        ]
+      },
+      "panels": [
+        {
+          "id": 1, "type": "timeseries", "title": "Registered subscribers (SST=$sst SD=$sd)",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+          "targets": [{ "expr": "slice:registered_subscribers{sst=\"$sst\", sd=\"$sd\"}", "refId": "A" }]
+        },
+        {
+          "id": 2, "type": "timeseries", "title": "Active PDU sessions",
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+          "targets": [{ "expr": "slice:active_sessions{sst=\"$sst\", sd=\"$sd\"}", "refId": "A" }]
+        },
+        {
+          "id": 3, "type": "timeseries", "title": "UPF user-plane throughput (bps)",
+          "gridPos": { "h": 8, "w": 24, "x": 0, "y": 8 },
+          "targets": [{ "expr": "slice:upf_throughput_bps{sst=\"$sst\", sd=\"$sd\"}", "refId": "A" }],
+          "fieldConfig": { "defaults": { "unit": "bps" } }
+        }
+      ]
+    }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "exporters.fullname" . }}-dash-mns
+  namespace: {{ include "exporters.namespace" . }}
+  labels:
+    {{- include "exporters.labels" . | nindent 4 }}
+    {{ $sidecarLabel.key }}: {{ $sidecarLabel.value | quote }}
+  annotations:
+    {{ $folder.key }}: {{ $folder.value | quote }}
+data:
+  mns-overview.json: |
+    {
+      "title": "MMT OSS — MnS Northbound Health",
+      "uid": "mmt-mns-overview",
+      "schemaVersion": 39,
+      "timezone": "",
+      "time": { "from": "now-1h", "to": "now" },
+      "refresh": "30s",
+      "tags": ["mmt", "oss", "ts28532"],
+      "panels": [
+        {
+          "id": 1, "type": "timeseries", "title": "MnS request rate by service",
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+          "targets": [{ "expr": "mns:requests:rate5m", "legendFormat": "{{ "{{mns}}/{{code}}" }}", "refId": "A" }]
+        },
+        {
+          "id": 2, "type": "stat", "title": "Alarm cache used (ratio)",
+          "gridPos": { "h": 8, "w": 6, "x": 12, "y": 0 },
+          "targets": [{ "expr": "mns:alarm_cache_used_ratio", "refId": "A" }],
+          "fieldConfig": { "defaults": { "unit": "percentunit",
+            "thresholds": { "mode": "absolute", "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 0.75 },
+              { "color": "red", "value": 0.9 } ] } } }
+        }
+      ]
+    }
+{{- end }}

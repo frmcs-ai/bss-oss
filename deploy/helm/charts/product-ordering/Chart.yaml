@@ -1,0 +1,24 @@
+apiVersion: v2
+name: product-ordering
+description: |
+  Product order capture (TMF622) — the entry point of the
+  order-to-activation flow. Validates orders against the TMF620 catalog
+  (offering lifecycle, quoted price version, characteristics), decomposes
+  productSpecs to CFS service orders on the OSS TMF641 orchestrator, and
+  rolls service-order outcomes back up to TMF622 state.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.27.0-0"
+keywords:
+  - 5g
+  - bss
+  - tmforum
+  - tmf622
+  - product-ordering
+home: https://github.com/makemytechnology/mmt-studio-bss-oss
+sources:
+  - https://github.com/makemytechnology/mmt-studio-bss-oss/tree/main/impl/bss/product-ordering
+maintainers:
+  - name: MakeMyTechnology
+    email: support@makemytechnology.com

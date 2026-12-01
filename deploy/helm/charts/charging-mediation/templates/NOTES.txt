@@ -1,0 +1,28 @@
+charging-mediation "{{ .Release.Name }}" rolled out into namespace
+"{{ .Release.Namespace }}".
+
+Online path (prepaid, sub-100 ms p99 budget):
+{{- if .Values.online.enabled }}
+  Service:  {{ include "charging-mediation.pathFullname" (dict "root" . "path" "online") }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.service.online.nchfPort }}
+  Replicas: {{ .Values.online.replicaCount }} (HPA={{ .Values.online.autoscaling.enabled }})
+{{- else }}
+  DISABLED
+{{- end }}
+
+Offline path (postpaid, batch):
+{{- if .Values.offline.enabled }}
+  Service:  {{ include "charging-mediation.pathFullname" (dict "root" . "path" "offline") }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.service.offline.nchfPort }}
+  Replicas: {{ .Values.offline.replicaCount }}
+{{- else }}
+  DISABLED
+{{- end }}
+
+CHF (in the 5G core) should be configured to send:
+  - Nchf_ConvergedCharging  → online service (port {{ .Values.service.online.nchfPort }})
+  - Nchf_OfflineOnlyCharging → offline service (port {{ .Values.service.offline.nchfPort }})
+
+TMF event sinks consumed:
+  TMF635 usage:        {{ .Values.config.events.tmf635UsageUrl }}
+  TMF654 balance:      {{ .Values.config.events.tmf654BalanceUrl }}
+  TMF677 consumption:  {{ .Values.config.events.tmf677ConsumptionUrl }}
+  TMF678 customer-bill:{{ .Values.config.events.tmf678BillUrl }}

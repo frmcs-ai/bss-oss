@@ -1,0 +1,174 @@
+image:
+  registry: ghcr.io/makemytechnology
+  repository: event-management
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+replicaCount: 2
+
+config:
+  tmf688:
+    bind: "0.0.0.0:8080"
+    basePath: "/tmf-api/event/v4"
+  ves:
+    # VES 7.x collector for network-function producers; events are
+    # validated against CommonEventFormat 30.2.1 then wrapped as TMF688.
+    enabled: true
+    listenerPath: "/eventListener/v7"
+    schema: "CommonEventFormat_30.2.1"
+  authn:
+    mode: "oauth2"
+    issuerUrl: "https://idp.operator.example/realms/oss"
+    audiences:
+      - "event-management"
+  buffer:
+    # Ring buffer for replay-on-reconnect and NOC triage — not a store.
+    retention: "72h"
+    maxEvents: 1000000
+    path: "/var/lib/event-management/buffer"
+    # Ingest returns 429 before the buffer drops events (backpressure
+    # over loss); producers retry per TMF630.
+    backpressureAt: 0.9
+  fanout:
+    maxSubscribers: 128
+    delivery:
+      timeout: "5s"
+      retries: 5
+      backoff: "exponential"
+    # Subscribers dead past the retry budget are parked and a
+    # SubscriptionSuspendedEvent is emitted — no infinite retry loops.
+    parkAfterFailures: 50
+  observability:
+    logLevel: info
+    logFormat: json
+    metricsBind: "0.0.0.0:9100"
+    tracing:
+      enabled: true
+      otlpEndpoint: "http://otel-collector.observability.svc.cluster.local:4317"
+
+service:
+  type: ClusterIP
+  httpPort: 8080
+  metricsPort: 9100
+  annotations: {}
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+  automountServiceAccountToken: false
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 256Mi
+  limits:
+    cpu: 1500m
+    memory: 1Gi
+
+probes:
+  liveness:
+    path: /healthz
+    initialDelaySeconds: 20
+    periodSeconds: 10
+    failureThreshold: 3
+  readiness:
+    path: /readyz
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    failureThreshold: 3
+
+terminationGracePeriodSeconds: 60
+
+# PVC for the replay ring buffer. Losing it loses replay, not the spine —
+# safe to run on emptyDir (persistence.enabled=false) in dev.
+persistence:
+  enabled: true
+  storageClass: ""
+  accessModes:
+    - ReadWriteOnce
+  size: 20Gi
+  mountPath: /var/lib/event-management/buffer
+
+metrics:
+  enabled: true
+  serviceMonitor:
+    enabled: true
+    namespace: ""
+    interval: 30s
+    scrapeTimeout: 10s
+    labels: {}
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 8
+  targetCPUUtilizationPercentage: 70
+
+networkPolicy:
+  enabled: true
+  ingress:
+    # TMF producers live in bss-oss; VES producers (core NFs) arrive from
+    # the 5G core namespace.
+    fromNamespaces:
+      - bss-oss
+      - 5gc
+      - argocd
+  egress:
+    allowDNS: true
+    toCidrs: []
+    # Webhook fan-out targets subscribers inside bss-oss; add namespaces
+    # here if a subscriber lives elsewhere.
+    toServices:
+      - namespace: bss-oss
+        name: intent-oss
+        port: 8080
+      - namespace: bss-oss
+        name: service-ordering
+        port: 8080
+      - namespace: bss-oss
+        name: portal
+        port: 3000
+      - namespace: observability
+        name: otel-collector
+        port: 4317
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: topology.kubernetes.io/zone
+    whenUnsatisfiable: ScheduleAnyway
+    labelSelector:
+      matchLabels:
+        app.kubernetes.io/name: event-management
+
+extraVolumes: []
+extraVolumeMounts: []
+extraEnv: []

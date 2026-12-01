@@ -1,0 +1,34 @@
+{{- if .Values.logs.vector.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "exporters.fullname" . }}-vector
+  namespace: {{ include "exporters.namespace" . }}
+  labels:
+    {{- include "exporters.labels" . | nindent 4 }}
+data:
+  vector.toml: |
+    # Vector pipeline for the MMT BSS/OSS JSON log stream. Mount this
+    # ConfigMap into the operator's Vector daemonset / sidecar.
+
+    [sources.k8s]
+      type = "kubernetes_logs"
+      extra_label_selector = "app.kubernetes.io/part-of=mmt-bss-oss"
+
+    [transforms.parse_json]
+      type   = "remap"
+      inputs = ["k8s"]
+      source = '''
+        . |= object!(parse_json!(.message))
+        .level     = string!(.level   ?? "info")
+        .component = string!(.component ?? .kubernetes.pod_labels."app.kubernetes.io/name" ?? "unknown")
+        .traceId   = string!(.traceId ?? "")
+      '''
+
+    [sinks.loki]
+      type     = "loki"
+      inputs   = ["parse_json"]
+      endpoint = "http://loki-gateway.observability.svc.cluster.local"
+      encoding.codec = "json"
+      labels = { app = "{{ "{{ component }}" }}", level = "{{ "{{ level }}" }}", namespace = "{{ "{{ kubernetes.namespace }}" }}" }
+{{- end }}

@@ -1,0 +1,80 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: mmt-bss-oss
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  description: |
+    MMT Studio BSS/OSS — Ring 3 stack (provisioning gateway,
+    charging mediation, MnS northbound, exporters). Also owns the
+    Argo CD Application that drives the 5G core in the sibling
+    repo so a single rollout brings both up consistently.
+
+  sourceRepos:
+    - https://github.com/makemytechnology/mmt-studio-bss-oss.git
+    - https://github.com/makemytechnology/mmt-studio-5g6g-ha.git
+
+  destinations:
+    - namespace: bss-oss
+      server: https://kubernetes.default.svc
+    - namespace: bss-oss-*
+      server: https://kubernetes.default.svc
+    - namespace: 5gc
+      server: https://kubernetes.default.svc
+    - namespace: 5gc-*
+      server: https://kubernetes.default.svc
+    - namespace: observability
+      server: https://kubernetes.default.svc
+
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRole
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRoleBinding
+
+  namespaceResourceWhitelist:
+    - group: ""
+      kind: "*"
+    - group: apps
+      kind: "*"
+    - group: batch
+      kind: "*"
+    - group: networking.k8s.io
+      kind: "*"
+    - group: policy
+      kind: PodDisruptionBudget
+    - group: autoscaling
+      kind: HorizontalPodAutoscaler
+    - group: monitoring.coreos.com
+      kind: "*"
+    - group: external-secrets.io
+      kind: "*"
+
+  roles:
+    - name: ci
+      description: "Read-only sync trigger for CI bots"
+      policies:
+        - p, proj:mmt-bss-oss:ci, applications, get, mmt-bss-oss/*, allow
+        - p, proj:mmt-bss-oss:ci, applications, sync, mmt-bss-oss/*, allow
+      groups:
+        - mmt-eng:ci
+    - name: oncall
+      description: "Sync + override for incident response"
+      policies:
+        - p, proj:mmt-bss-oss:oncall, applications, *, mmt-bss-oss/*, allow
+      groups:
+        - mmt-eng:oncall
+
+  syncWindows:
+    # No deploys to prod during the 5G core's maintenance window
+    # (Mon–Fri 06:00–22:00 UTC is the green zone).
+    - kind: deny
+      schedule: "0 22 * * 1-5"
+      duration: 8h
+      applications:
+        - "*-prod"
+      manualSync: true

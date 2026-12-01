@@ -1,0 +1,24 @@
+apiVersion: v2
+name: mns-northbound
+description: |
+  3GPP Management Service producer (TS 28.532) exposing
+  provisioning, fault supervision, and performance assurance
+  MnS over HTTP/JSON on the TS 28.541 5G NRM. The slot vendor
+  NOCs (Netcracker, NetAct, ENM) plug into.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.27.0-0"
+keywords:
+  - 5g
+  - oss
+  - 3gpp
+  - ts28532
+  - mns
+  - fcaps
+home: https://github.com/makemytechnology/mmt-studio-bss-oss
+sources:
+  - https://github.com/makemytechnology/mmt-studio-bss-oss/tree/main/impl/oss/mns-northbound
+maintainers:
+  - name: MakeMyTechnology
+    email: support@makemytechnology.com

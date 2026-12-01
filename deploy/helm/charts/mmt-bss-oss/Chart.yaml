@@ -1,0 +1,76 @@
+apiVersion: v2
+name: mmt-bss-oss
+description: |
+  Umbrella chart that installs the MMT Studio BSS/OSS stack:
+  provisioning-gateway, charging-mediation, mns-northbound,
+  intent-oss, the Prometheus/Grafana/Alertmanager exporter bundle,
+  and the operator-grade portal.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.27.0-0"
+keywords:
+  - 5g
+  - bss
+  - oss
+  - tmforum
+  - 3gpp
+home: https://github.com/makemytechnology/mmt-studio-bss-oss
+sources:
+  - https://github.com/makemytechnology/mmt-studio-bss-oss
+maintainers:
+  - name: MakeMyTechnology
+    email: support@makemytechnology.com
+dependencies:
+  - name: provisioning-gateway
+    version: 0.1.0
+    repository: file://../provisioning-gateway
+    condition: provisioning-gateway.enabled
+  - name: charging-mediation
+    version: 0.1.0
+    repository: file://../charging-mediation
+    condition: charging-mediation.enabled
+  - name: mns-northbound
+    version: 0.1.0
+    repository: file://../mns-northbound
+    condition: mns-northbound.enabled
+  - name: intent-oss
+    version: 0.1.0
+    repository: file://../intent-oss
+    condition: intent-oss.enabled
+  - name: service-ordering
+    version: 0.1.0
+    repository: file://../service-ordering
+    condition: service-ordering.enabled
+  - name: event-management
+    version: 0.1.0
+    repository: file://../event-management
+    condition: event-management.enabled
+  - name: service-catalog
+    version: 0.1.0
+    repository: file://../service-catalog
+    condition: service-catalog.enabled
+  - name: service-inventory
+    version: 0.1.0
+    repository: file://../service-inventory
+    condition: service-inventory.enabled
+  - name: product-catalog
+    version: 0.1.0
+    repository: file://../product-catalog
+    condition: product-catalog.enabled
+  - name: product-ordering
+    version: 0.1.0
+    repository: file://../product-ordering
+    condition: product-ordering.enabled
+  - name: exporters
+    version: 0.1.0
+    repository: file://../exporters
+    condition: exporters.enabled
+  - name: portal
+    version: 0.1.0
+    repository: file://../portal
+    condition: portal.enabled
+  - name: swlcm
+    version: 0.2.0
+    repository: file://../swlcm
+    condition: swlcm.enabled

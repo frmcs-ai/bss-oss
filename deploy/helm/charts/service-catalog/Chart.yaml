@@ -1,0 +1,23 @@
+apiVersion: v2
+name: service-catalog
+description: |
+  Service specification catalog (TMF633). Authoritative, versioned
+  CFS→RFS spec tree that service-ordering decomposes against; specs are
+  immutable per version, lifecycle-gated (only active/launched are
+  orderable), and evented on the TMF688 spine.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.27.0-0"
+keywords:
+  - 5g
+  - oss
+  - tmforum
+  - tmf633
+  - service-catalog
+home: https://github.com/makemytechnology/mmt-studio-bss-oss
+sources:
+  - https://github.com/makemytechnology/mmt-studio-bss-oss/tree/main/impl/oss/service-catalog
+maintainers:
+  - name: MakeMyTechnology
+    email: support@makemytechnology.com

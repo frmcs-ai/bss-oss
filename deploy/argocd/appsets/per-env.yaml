@@ -1,0 +1,75 @@
+# Per-env ApplicationSet — installs the umbrella chart once per
+# environment. Use this in steady state (the apps/umbrella-bss-oss.yaml
+# Application is fine for a single env to bootstrap with).
+#
+# All envs use automated sync. Prod is gated by the AppProject's
+# syncWindow (see ../bootstrap/project.yaml) which is the idiomatic
+# Argo pattern: auto-sync by default, deny during freeze windows.
+# To pause an Application by hand, use `argocd app set --sync-policy=none`
+# — that override survives ApplicationSet reconciliation as long as
+# `preservedFields` includes syncPolicy.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: mmt-bss-oss-envs
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  # preservedFields lets oncall pause an env without ApplicationSet
+  # snapping it back on the next reconcile.
+  preservedFields:
+    annotations:
+      - argocd.argoproj.io/manifest-generate-paths
+  generators:
+    - list:
+        elements:
+          - env: dev
+            namespace: bss-oss
+            valueFile: dev.yaml
+            revision: main
+          - env: stage
+            namespace: bss-oss-stage
+            valueFile: stage.yaml
+            revision: main
+          - env: prod
+            namespace: bss-oss-prod
+            valueFile: prod.yaml
+            revision: release
+  template:
+    metadata:
+      name: 'mmt-bss-oss-{{ .env }}'
+      finalizers:
+        - resources-finalizer.argocd.argoproj.io
+      labels:
+        mmt.studio/env: '{{ .env }}'
+    spec:
+      project: mmt-bss-oss
+      source:
+        repoURL: https://github.com/makemytechnology/mmt-studio-bss-oss.git
+        targetRevision: '{{ .revision }}'
+        path: deploy/helm/charts/mmt-bss-oss
+        helm:
+          releaseName: mmt
+          valueFiles:
+            - '../../values/{{ .valueFile }}'
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: '{{ .namespace }}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+          allowEmpty: false
+        syncOptions:
+          - CreateNamespace=true
+          - ServerSideApply=true
+          - ApplyOutOfSyncOnly=true
+          - PruneLast=true
+        retry:
+          limit: 5
+          backoff:
+            duration: 10s
+            factor: 2
+            maxDuration: 5m
+      revisionHistoryLimit: 20

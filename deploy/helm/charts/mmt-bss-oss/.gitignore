@@ -1,0 +1,3 @@
+# helm dependency update writes resolved subchart tarballs here.
+# These are build artefacts — Chart.lock pins the versions.
+charts/

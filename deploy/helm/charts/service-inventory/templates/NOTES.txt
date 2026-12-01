@@ -1,0 +1,17 @@
+service-inventory "{{ .Release.Name }}" rolled out into namespace
+"{{ .Release.Namespace }}".
+
+TMF638 Service Inventory API:
+  Base: http://{{ include "service-inventory.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.service.httpPort }}{{ .Values.config.tmf638.basePath }}
+
+Single writer: audience "{{ .Values.config.authn.writerAudience }}" (service-ordering) —
+all other authenticated callers are read-only.
+Terminated-service retention: {{ .Values.config.retention.terminatedFor }}
+TMF688 fan-out: {{ .Values.config.events.tmf688Url }}
+
+Wire service-ordering to this inventory by setting its
+`config.inventory.serviceInventoryUrl` to the Base URL above.
+
+Smoke test:
+  kubectl -n {{ .Release.Namespace }} run inv-curl --rm -it --image=curlimages/curl --restart=Never -- \
+    curl -s http://{{ include "service-inventory.fullname" . }}:{{ .Values.service.httpPort }}/healthz

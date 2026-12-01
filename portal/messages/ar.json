@@ -1,0 +1,221 @@
+{
+  "app": {
+    "name": "إم إم تي ستوديو — BSS/OSS",
+    "tagline": "لوحة تحكم لمشغّلي شبكات الجيل الخامس"
+  },
+  "common": {
+    "loading": "جارٍ التحميل…",
+    "empty": "لا توجد بيانات",
+    "error": "حدث خطأ ما",
+    "retry": "إعادة المحاولة",
+    "search": "بحث",
+    "refresh": "تحديث",
+    "cancel": "إلغاء",
+    "save": "حفظ",
+    "close": "إغلاق",
+    "ackThis": "إقرار",
+    "clearThis": "مسح",
+    "viewDetails": "عرض التفاصيل",
+    "lastUpdated": "آخر تحديث {ts}",
+    "comingSoon": "قريبًا",
+    "needsBackend": "تظهر هذه الواجهة عندما تتوفر الخدمة الخلفية في impl/",
+    "live": "مباشر",
+    "pending": "قيد الإنشاء"
+  },
+  "shell": {
+    "skipToContent": "تخطّي إلى المحتوى",
+    "search": "بحث",
+    "themeToggle": "تبديل السمة",
+    "themeLight": "فاتح",
+    "themeDark": "داكن",
+    "themeHc": "تباين عالٍ",
+    "localeSwitcher": "اللغة",
+    "signOut": "تسجيل الخروج",
+    "signedInAs": "تم تسجيل الدخول باسم {name}",
+    "noPermission": "ليس لديك صلاحية للوصول إلى هذا القسم",
+    "persona": {
+      "noc": {
+        "title": "مركز العمليات",
+        "subtitle": "مراقبة الشبكة"
+      },
+      "care": {
+        "title": "العناية",
+        "subtitle": "خدمة العملاء"
+      },
+      "catalog": {
+        "title": "الكتالوج",
+        "subtitle": "استوديو الكتالوج"
+      },
+      "provisioning": {
+        "title": "التزويد",
+        "subtitle": "من الطلب إلى التفعيل"
+      },
+      "charging": {
+        "title": "الفوترة",
+        "subtitle": "وسيط + فواتير"
+      },
+      "intent": {
+        "title": "النيّات",
+        "subtitle": "استوديو نيّات TMF921"
+      },
+      "ai": {
+        "title": "الذكاء الاصطناعي",
+        "subtitle": "دورة حياة النماذج"
+      },
+      "config": {
+        "title": "تهيئة الشبكة",
+        "subtitle": "تهيئة وظائف الشبكة والشرائح (SA5)"
+      },
+      "cli": {
+        "title": "الطرفية",
+        "subtitle": "سطر أوامر لواجهات BSS/OSS"
+      },
+      "admin": {
+        "title": "الإدارة",
+        "subtitle": "المستخدمون والتدقيق"
+      }
+    },
+    "nav": {
+      "noc": {
+        "overview": "نظرة عامة",
+        "alarms": "التنبيهات",
+        "performance": "الأداء",
+        "slices": "الشرائح",
+        "sessions": "جلسات PDU",
+        "topology": "البنية",
+        "tests": "اختبارات الخدمة",
+        "problems": "مشاكل الخدمة",
+        "observability": "إمكانية الملاحظة"
+      },
+      "care": {
+        "overview": "نظرة عامة",
+        "subscriber": "صورة المشترك",
+        "tickets": "تذاكر الخلل",
+        "orders": "الطلبات",
+        "billing": "الفوترة"
+      },
+      "catalog": {
+        "overview": "نظرة عامة",
+        "product": "المنتجات",
+        "service": "الخدمات",
+        "resource": "الموارد",
+        "slice": "قوالب الشرائح",
+        "charging": "سياسات الفوترة"
+      },
+      "provisioning": {
+        "overview": "نظرة عامة",
+        "orders": "الطلبات",
+        "activations": "التفعيلات",
+        "drift": "الانحراف"
+      },
+      "charging": {
+        "overview": "نظرة عامة",
+        "cdr": "سجلات CDR",
+        "balance": "الأرصدة",
+        "rating": "التسعير",
+        "bills": "الفواتير"
+      },
+      "intent": {
+        "overview": "نظرة عامة",
+        "copilot": "المساعد الذكي",
+        "assurance": "الضمان",
+        "designer": "المصمّم",
+        "conflicts": "التعارضات",
+        "trace": "التتبع"
+      },
+      "ai": {
+        "overview": "نظرة عامة",
+        "models": "النماذج",
+        "training": "التدريب",
+        "inference": "الاستدلال",
+        "drift": "الانحراف"
+      },
+      "config": {
+        "overview": "نظرة عامة"
+      },
+      "cli": {
+        "console": "الطرفية"
+      },
+      "admin": {
+        "overview": "نظرة عامة",
+        "users": "المستخدمون",
+        "audit": "التدقيق",
+        "tenants": "المستأجرون",
+        "deployments": "عمليات النشر",
+        "infrastructure": "البنية التحتية",
+        "software": "البرمجيات"
+      }
+    }
+  },
+  "noc": {
+    "overview": {
+      "title": "نظرة عامة على العمليات",
+      "headline": "حالة الشبكة في الوقت الحقيقي",
+      "kpis": {
+        "criticalAlarms": "تنبيهات حرجة",
+        "majorAlarms": "تنبيهات كبرى",
+        "onlineCcrP99": "زمن استجابة CCR (p99)",
+        "onlineCcrSuccess": "نجاح CCR",
+        "activeSessions": "الجلسات النشطة",
+        "registeredUe": "المشتركون المسجّلون",
+        "upfThroughput": "إنتاجية UPF",
+        "nfsUp": "وظائف الشبكة العاملة"
+      }
+    },
+    "alarms": {
+      "title": "التنبيهات",
+      "filters": {
+        "all": "الكل",
+        "critical": "حرج",
+        "major": "كبير",
+        "minor": "صغير",
+        "warning": "تحذير",
+        "info": "معلومة",
+        "cleared": "تم المسح"
+      },
+      "cols": {
+        "severity": "الحدّة",
+        "raised": "الإثارة",
+        "source": "المصدر",
+        "probableCause": "السبب المحتمل",
+        "specificProblem": "المشكلة المحدّدة",
+        "ack": "إقرار",
+        "actions": "إجراءات"
+      },
+      "ackDialog": {
+        "title": "إقرار التنبيه",
+        "body": "أضف ملاحظة. يُسجَّل الإجراء في سجل التدقيق.",
+        "note": "ملاحظة",
+        "confirm": "إقرار"
+      },
+      "clearDialog": {
+        "title": "مسح التنبيه",
+        "body": "مسح التنبيه يُبلّغ الـ Fault MnS بأن الحالة قد عُولجت.",
+        "reason": "السبب",
+        "confirm": "مسح"
+      }
+    },
+    "performance": {
+      "title": "الأداء",
+      "dashboards": {
+        "bss": "نظرة BSS",
+        "slice": "أداء الشريحة",
+        "mns": "حالة MnS"
+      }
+    },
+    "slices": {
+      "title": "الشرائح",
+      "subtitle": "حالة كل S-NSSAI"
+    },
+    "topology": {
+      "title": "البنية",
+      "subtitle": "حالة وظائف الشبكة"
+    },
+    "tests": {
+      "title": "اختبارات الخدمة"
+    },
+    "problems": {
+      "title": "مشاكل الخدمة"
+    }
+  }
+}

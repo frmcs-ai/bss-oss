@@ -1,0 +1,79 @@
+{
+  "realm": "mmt",
+  "enabled": true,
+  "displayName": "MMT Studio BSS/OSS (lab)",
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "accessTokenLifespan": 1800,
+  "roles": {
+    "realm": [
+      { "name": "admin", "description": "TMF672 super-role: every persona, every write route" },
+      { "name": "noc.operator" },
+      { "name": "noc.engineer" },
+      { "name": "care.agent" },
+      { "name": "care.supervisor" },
+      { "name": "catalog.designer" },
+      { "name": "billing.ops" },
+      { "name": "intent.designer" },
+      { "name": "ai.engineer" }
+    ]
+  },
+  "users": [
+    {
+      "username": "operator",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Lab",
+      "lastName": "Operator",
+      "email": "operator@lab.invalid",
+      "credentials": [ { "type": "password", "value": "${OPERATOR_PASSWORD}", "temporary": false } ],
+      "realmRoles": [ "admin" ]
+    },
+    {
+      "username": "admin",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Lab",
+      "lastName": "Admin",
+      "email": "admin@lab.invalid",
+      "credentials": [ { "type": "password", "value": "admin", "temporary": false } ],
+      "realmRoles": [ "admin" ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "mmt-portal",
+      "name": "MMT BSS/OSS portal",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "${PORTAL_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "implicitFlowEnabled": false,
+      "redirectUris": [
+        "http://localhost:3000/*",
+        "http://portal.bss-oss.svc.cluster.local:3000/*",
+        "https://bss-oss.lab.makemytechnology.com/*"
+      ],
+      "webOrigins": [ "+" ],
+      "defaultClientScopes": [ "profile", "email", "roles" ],
+      "protocolMappers": [
+        {
+          "name": "realm roles in id token",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "multivalued": "true",
+            "claim.name": "realm_access.roles",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ]
+}

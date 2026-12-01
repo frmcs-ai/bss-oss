@@ -1,0 +1,32 @@
+portal "{{ .Release.Name }}" rolled out into namespace "{{ .Release.Namespace }}".
+
+Service:   {{ include "portal.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.service.port }}
+{{- if .Values.ingress.enabled }}
+Ingress:
+{{- range .Values.ingress.hosts }}
+  - https://{{ .host }}
+{{- end }}
+{{- end }}
+
+Auth:
+{{- if .Values.auth.keycloak.issuer }}
+  Keycloak issuer: {{ .Values.auth.keycloak.issuer }}
+  Client id:       {{ .Values.auth.keycloak.clientId }}
+{{- else }}
+  IdP issuer NOT set — sign-in page renders a config-help notice.
+  Set auth.keycloak.issuer + auth.keycloak.clientSecret to enable.
+{{- end }}
+
+Backends wired:
+  Prometheus:      {{ .Values.config.prometheusUrl }}
+  mns-northbound:  {{ .Values.config.mnsNorthboundUrl }}
+{{- if .Values.config.tmf.eventMgmtUrl }}
+  TMF688 (audit):  {{ .Values.config.tmf.eventMgmtUrl }}
+{{- end }}
+{{- if .Values.config.grafanaOrigin }}
+  Grafana embed:   {{ .Values.config.grafanaOrigin }}
+{{- end }}
+
+Smoke test:
+  kubectl -n {{ .Release.Namespace }} run portal-curl --rm -it --image=curlimages/curl --restart=Never -- \
+    curl -s http://{{ include "portal.fullname" . }}:{{ .Values.service.port }}/api/health

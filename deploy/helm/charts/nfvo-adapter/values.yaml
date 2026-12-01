@@ -1,0 +1,176 @@
+image:
+  registry: ghcr.io/makemytechnology
+  repository: nfvo-adapter
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+replicaCount: 2
+
+config:
+  nfvo:
+    bind: "0.0.0.0:8080"
+    basePath: "/nfvo/v1"
+    # Core namespaces scanned for NF workloads. Each must be covered by
+    # rbac.namespaces below (a Role per namespace) or rbac.clusterRole.
+    namespaces:
+      - 5gc
+    # Label selector identifying NF (network function) workloads.
+    nfLabelSelector: "mmt.studio/nf"
+    # Label carrying the human nfType (e.g. amf/smf); "app" by default.
+    nfTypeLabel: "app"
+    # Label carrying the correlated Argo CD Application name; when absent
+    # the NF's workload name is used as the app name.
+    argoInstanceLabel: "argocd.argoproj.io/instance"
+  kubernetes:
+    # In-cluster defaults; override only for out-of-cluster/dev use.
+    apiServer: "https://kubernetes.default.svc"
+    tokenFile: "/var/run/secrets/kubernetes.io/serviceaccount/token"
+    caFile: "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+    insecureSkipVerify: false
+  argocd:
+    enabled: true
+    apiServer: "https://argocd-server.argocd.svc.cluster.local"
+    # Mount an Argo CD API token (project token) at this path via a Secret.
+    tokenFile: "/var/run/secrets/argocd/token"
+    insecureSkipVerify: false
+  observability:
+    logLevel: info
+    logFormat: json
+    metricsBind: "0.0.0.0:9100"
+  events:
+    # Every scale/sync/rollback fans out a TMF688 event onto the spine.
+    tmf688Url: "http://event-management.bss-oss.svc.cluster.local:8080/tmf-api/event/v4"
+
+service:
+  type: ClusterIP
+  httpPort: 8080
+  metricsPort: 9100
+  annotations: {}
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+  # Must be true: the adapter reads its in-cluster SA token to call the
+  # K8s API.
+  automountServiceAccountToken: true
+
+# RBAC granting get/list/patch on workloads + their scale subresource.
+# By default a namespaced Role per core namespace (least privilege). Set
+# clusterRole.enabled to grant cluster-wide instead (e.g. many namespaces).
+rbac:
+  create: true
+  clusterRole:
+    enabled: false
+  # Namespaces to create a Role+RoleBinding in. Keep aligned with
+  # config.nfvo.namespaces.
+  namespaces:
+    - 5gc
+
+# Optional: mount an Argo CD API token from an existing Secret at
+# config.argocd.tokenFile.
+argocdToken:
+  # Name of a Secret with a "token" key. Empty = not mounted (Argo calls
+  # unauthenticated / or set config.argocd.enabled=false).
+  existingSecret: ""
+  key: token
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 1000m
+    memory: 512Mi
+
+probes:
+  liveness:
+    path: /healthz
+    initialDelaySeconds: 15
+    periodSeconds: 10
+    failureThreshold: 3
+  readiness:
+    path: /readyz
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    failureThreshold: 3
+
+terminationGracePeriodSeconds: 30
+
+metrics:
+  enabled: true
+  serviceMonitor:
+    enabled: true
+    namespace: ""
+    interval: 30s
+    scrapeTimeout: 10s
+    labels: {}
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+
+networkPolicy:
+  enabled: true
+  ingress:
+    # The portal BFF (deploy GUI backend) calls this adapter; add its
+    # namespace here.
+    fromNamespaces:
+      - bss-oss
+      - portal
+  egress:
+    allowDNS: true
+    # The K8s API server is reached over the pod network; on most
+    # clusters the apiserver endpoint is not a namespaced Service, so
+    # egress is via CIDR (443). Set to your API server / service CIDR.
+    apiServerCidrs:
+      - 0.0.0.0/0
+    toServices:
+      - namespace: argocd
+        name: argocd-server
+        port: 443
+      - namespace: bss-oss
+        name: event-management
+        port: 8080
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: topology.kubernetes.io/zone
+    whenUnsatisfiable: ScheduleAnyway
+    labelSelector:
+      matchLabels:
+        app.kubernetes.io/name: nfvo-adapter
+
+extraVolumes: []
+extraVolumeMounts: []
+extraEnv: []

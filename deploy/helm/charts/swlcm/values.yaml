@@ -1,0 +1,51 @@
+image:
+  repository: ghcr.io/makemytechnology/swlcm
+  digest: "" # required: sha256:<64 lowercase hex>
+  pullPolicy: IfNotPresent
+
+replicaCount: 1 # file repository is a single-writer service
+service:
+  port: 8080
+
+runtime:
+  logLevel: info
+  maxBodyBytes: 2097152
+  shutdownTimeout: 30s
+  readHeaderTimeout: 10s
+  readTimeout: 30s
+  writeTimeout: 60s
+  idleTimeout: 120s
+
+credentials:
+  existingSecret: "" # required
+  apiTokenKey: api-token
+
+executors: []
+# - id: smo-east
+#   targetKind: gnb
+#   baseURL: https://smo-east.example.net
+#   bearerTokenKey: smo-east-token
+#   timeout: 30s
+#   responseMaxBytes: 2097152
+#   allowLoopbackHTTP: false
+# - id: gitops-main
+#   targetKind: application
+#   baseURL: https://gitops-reconciler.example.net
+#   bearerTokenKey: gitops-main-token
+#   timeout: 30s
+#   responseMaxBytes: 2097152
+#   allowLoopbackHTTP: false
+
+persistence:
+  storageClass: ""
+  accessMode: ReadWriteOnce
+  size: 5Gi
+
+resources:
+  requests: { cpu: 100m, memory: 128Mi }
+  limits: { cpu: "1", memory: 512Mi }
+
+networkPolicy:
+  enabled: true
+  portalNamespace: bss-oss
+  executorCIDRs: [] # required by the environment when egress leaves the cluster

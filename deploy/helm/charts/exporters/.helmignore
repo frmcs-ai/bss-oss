@@ -1,0 +1,12 @@
+.DS_Store
+.git/
+.gitignore
+.idea/
+.vscode/
+*.bak
+*.swp
+*.tmp
+*~
+.editorconfig
+.helmignore
+ci/

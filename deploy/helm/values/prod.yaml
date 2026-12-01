@@ -1,0 +1,211 @@
+# prod overlay — multi-zone, full HA, strict PDB, real alerting.
+
+global:
+  imageRegistry: ghcr.io/makemytechnology
+  imagePullPolicy: IfNotPresent
+  core:
+    nrf:  { url: http://nrf.5gc-prod.svc.cluster.local:8080 }
+    udr:  { url: http://udr.5gc-prod.svc.cluster.local:8080 }
+    udm:  { url: http://udm.5gc-prod.svc.cluster.local:8080 }
+    chf:  { url: http://chf.5gc-prod.svc.cluster.local:8080 }
+
+provisioning-gateway:
+  enabled: true
+  replicaCount: 3
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 2
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 20
+    targetCPUUtilizationPercentage: 65
+  resources:
+    requests: { cpu: 250m,  memory: 256Mi }
+    limits:   { cpu: 2000m, memory: 1Gi }
+  config:
+    south:
+      nudr: { url: http://udr.5gc-prod.svc.cluster.local:8080, timeout: 2s, retries: 3 }
+      nudm: { url: http://udm.5gc-prod.svc.cluster.local:8080, timeout: 2s, retries: 3 }
+    reconciler:
+      enabled: true
+      interval: "5m"
+
+charging-mediation:
+  enabled: true
+  online:
+    replicaCount: 6
+    autoscaling:
+      enabled: true
+      minReplicas: 6
+      maxReplicas: 40
+      targetCPUUtilizationPercentage: 55
+    podDisruptionBudget:
+      enabled: true
+      minAvailable: 4
+    resources:
+      requests: { cpu: 1000m, memory: 1Gi }
+      limits:   { cpu: 4000m, memory: 2Gi }
+  offline:
+    replicaCount: 3
+    autoscaling:
+      enabled: true
+      minReplicas: 3
+      maxReplicas: 12
+    podDisruptionBudget:
+      enabled: true
+      minAvailable: 2
+    resources:
+      requests: { cpu: 500m,  memory: 2Gi }
+      limits:   { cpu: 4000m, memory: 8Gi }
+
+mns-northbound:
+  enabled: true
+  replicaCount: 3
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 2
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 10
+  persistence:
+    enabled: true
+    storageClass: "rwx-csi"     # operator's RWX class
+    size: 200Gi
+  networkPolicy:
+    ingress:
+      fromNamespaces:
+        - oss-noc-prod
+        - bss-oss
+        - argocd
+
+intent-oss:
+  enabled: true
+  # Single replica while the store driver is 'embedded' (RWO PVC).
+  # Move to postgres + replicaCount>=2 before intent volume grows.
+  replicaCount: 1
+  podDisruptionBudget:
+    enabled: false
+  persistence:
+    enabled: true
+    storageClass: ""
+    size: 10Gi
+  config:
+    conflicts:
+      policy: "reject"   # switch to negotiate only after soak
+
+service-ordering:
+  enabled: true
+  # Single replica while the store driver is 'embedded' (RWO PVC) —
+  # move to postgres + replicaCount>=2 before order volume grows.
+  replicaCount: 1
+  podDisruptionBudget:
+    enabled: false
+  persistence:
+    enabled: true
+    storageClass: ""
+    size: 10Gi
+
+event-management:
+  enabled: true
+  # Same embedded-store caveat: fan-out subscription state is on the RWO
+  # PVC; single replica until the postgres driver lands.
+  replicaCount: 1
+  podDisruptionBudget:
+    enabled: false
+  persistence:
+    enabled: true
+    storageClass: ""
+    size: 50Gi
+
+service-catalog:
+  enabled: true
+  # Immutable spec versions make reads cache-safe, but writes go through
+  # the embedded RWO store — single replica until the postgres driver.
+  replicaCount: 1
+  podDisruptionBudget:
+    enabled: false
+  persistence:
+    enabled: true
+    storageClass: ""
+    size: 5Gi
+
+service-inventory:
+  enabled: true
+  # Same embedded-store caveat — single replica until postgres.
+  replicaCount: 1
+  podDisruptionBudget:
+    enabled: false
+  persistence:
+    enabled: true
+    storageClass: ""
+    size: 20Gi
+
+product-catalog:
+  enabled: true
+  # Embedded RWO store — single replica until the postgres driver.
+  replicaCount: 1
+  podDisruptionBudget:
+    enabled: false
+  persistence:
+    enabled: true
+    storageClass: ""
+    size: 5Gi
+
+product-ordering:
+  enabled: true
+  # Same embedded-store caveat — single replica until postgres.
+  replicaCount: 1
+  podDisruptionBudget:
+    enabled: false
+  persistence:
+    enabled: true
+    storageClass: ""
+    size: 10Gi
+
+exporters:
+  enabled: true
+  alertmanager:
+    config:
+      receivers:
+        slack:
+          enabled: true
+          channel: "#noc-5g-prod"
+          webhookUrl: "https://hooks.slack.com/services/PROD/PLACEHOLDER"
+        pagerduty:
+          enabled: true
+          routingKey: "PROD_PD_ROUTING_KEY_PLACEHOLDER"
+
+portal:
+  enabled: true
+  replicaCount: 3
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 2
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 12
+    targetCPUUtilizationPercentage: 60
+  resources:
+    requests: { cpu: 250m,  memory: 384Mi }
+    limits:   { cpu: 2000m, memory: 1Gi }
+  ingress:
+    enabled: true
+    className: "nginx"
+    hosts:
+      - host: portal.bss-oss.example
+        paths: [{ path: /, pathType: Prefix }]
+    tls:
+      - hosts: [portal.bss-oss.example]
+        secretName: portal-prod-tls
+  config:
+    grafanaOrigin: "https://grafana.bss-oss.example"
+  auth:
+    secret:
+      create: false
+    existingSecret: "portal-auth"   # synced via ExternalSecret
+    keycloak:
+      issuer: "https://idp.bss-oss.example/realms/oss"
+      clientId: "mmt-portal"

@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "swlcm.fullname" . }}
+  labels: {{- include "swlcm.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app.kubernetes.io/name: swlcm, app.kubernetes.io/instance: {{ .Release.Name }} }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: swlcm, app.kubernetes.io/instance: {{ .Release.Name }} }
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, fsGroup: 65532, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: swlcm
+          image: {{ printf "%s@%s" .Values.image.repository .Values.image.digest | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: ["ALL"] } }
+          ports: [{ name: http, containerPort: {{ .Values.service.port }} }]
+          env:
+            - { name: SWLCM_LISTEN_ADDRESS, value: {{ printf ":%v" .Values.service.port | quote }} }
+            - { name: SWLCM_STATE_FILE, value: "/var/lib/swlcm/state.json" }
+            - { name: SWLCM_EXECUTORS_FILE, value: "/etc/swlcm/executors.json" }
+            - { name: SWLCM_API_TOKEN_FILE, value: {{ printf "/var/run/secrets/swlcm/%s" .Values.credentials.apiTokenKey | quote }} }
+            {{- /* Helm holds YAML numbers as float64; values above 1e6 print in
+                   scientific notation (2.097152e+06), which strconv.ParseInt
+                   rejects. Force integer rendering. */}}
+            - { name: SWLCM_MAX_BODY_BYTES, value: {{ .Values.runtime.maxBodyBytes | int64 | quote }} }
+            - { name: SWLCM_SHUTDOWN_TIMEOUT, value: {{ .Values.runtime.shutdownTimeout | quote }} }
+            - { name: SWLCM_READ_HEADER_TIMEOUT, value: {{ .Values.runtime.readHeaderTimeout | quote }} }
+            - { name: SWLCM_READ_TIMEOUT, value: {{ .Values.runtime.readTimeout | quote }} }
+            - { name: SWLCM_WRITE_TIMEOUT, value: {{ .Values.runtime.writeTimeout | quote }} }
+            - { name: SWLCM_IDLE_TIMEOUT, value: {{ .Values.runtime.idleTimeout | quote }} }
+            - { name: LOG_LEVEL, value: {{ .Values.runtime.logLevel | quote }} }
+          livenessProbe: { httpGet: { path: /healthz, port: http }, initialDelaySeconds: 10, periodSeconds: 10 }
+          readinessProbe: { httpGet: { path: /readyz, port: http }, initialDelaySeconds: 3, periodSeconds: 5 }
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - { name: state, mountPath: /var/lib/swlcm }
+            - { name: config, mountPath: /etc/swlcm, readOnly: true }
+            {{- /* swlcm reads every token with Lstat and refuses symbolic
+                   links (cmd/swlcm/main.go loadSecret, src/swlcm/executor.go
+                   readSecret). A Secret volume mounted as a directory
+                   presents each key as a symlink into ..data/, so the API
+                   token and every executor bearer token are mounted
+                   individually with subPath, which yields regular files.
+                   (subPath mounts do not follow Secret updates; a rotation
+                   needs a pod restart.) */}}
+            {{- $keys := dict .Values.credentials.apiTokenKey true }}
+            {{- range .Values.executors }}{{ $_ := set $keys (required "executor.bearerTokenKey is required" .bearerTokenKey) true }}{{ end }}
+            {{- range $key, $_ := $keys }}
+            - { name: credentials, mountPath: {{ printf "/var/run/secrets/swlcm/%s" $key | quote }}, subPath: {{ $key | quote }}, readOnly: true }
+            {{- end }}
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: state, persistentVolumeClaim: { claimName: {{ include "swlcm.fullname" . }} } }
+        - { name: config, configMap: { name: {{ include "swlcm.fullname" . }} } }
+        - { name: credentials, secret: { secretName: {{ .Values.credentials.existingSecret }} } }
+        - { name: tmp, emptyDir: {} }

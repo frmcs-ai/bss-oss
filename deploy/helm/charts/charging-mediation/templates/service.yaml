@@ -1,0 +1,55 @@
+{{- if .Values.online.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "charging-mediation.pathFullname" (dict "root" . "path" "online") }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "charging-mediation.labels" . | nindent 4 }}
+    mmt.studio/path: online
+  {{- with .Values.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - port: {{ .Values.service.online.nchfPort }}
+      targetPort: nchf
+      protocol: TCP
+      name: nchf
+    - port: {{ .Values.service.online.metricsPort }}
+      targetPort: metrics
+      protocol: TCP
+      name: metrics
+  selector:
+    {{- include "charging-mediation.selectorLabels" (dict "root" . "path" "online") | nindent 4 }}
+{{- end }}
+{{- if .Values.offline.enabled }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "charging-mediation.pathFullname" (dict "root" . "path" "offline") }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "charging-mediation.labels" . | nindent 4 }}
+    mmt.studio/path: offline
+  {{- with .Values.service.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.service.type }}
+  ports:
+    - port: {{ .Values.service.offline.nchfPort }}
+      targetPort: nchf
+      protocol: TCP
+      name: nchf
+    - port: {{ .Values.service.offline.metricsPort }}
+      targetPort: metrics
+      protocol: TCP
+      name: metrics
+  selector:
+    {{- include "charging-mediation.selectorLabels" (dict "root" . "path" "offline") | nindent 4 }}
+{{- end }}

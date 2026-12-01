@@ -1,0 +1,94 @@
+{{- if .Values.alertmanager.config.enabled }}
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: AlertmanagerConfig
+metadata:
+  name: {{ include "exporters.fullname" . }}
+  namespace: {{ include "exporters.namespace" . }}
+  labels:
+    {{- include "exporters.labels" . | nindent 4 }}
+    {{- with .Values.alertmanager.config.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  route:
+    receiver: default
+    groupBy: [alertname, component, severity]
+    groupWait: 30s
+    groupInterval: 5m
+    repeatInterval: 4h
+    routes:
+      # Critical revenue path: prepaid charging — page immediately.
+      - matchers:
+          - name: component
+            value: charging-mediation
+          - name: severity
+            value: critical
+        receiver: pagerduty
+        groupWait: 10s
+        continue: true
+      # Everything else critical goes to Slack + PD.
+      - matchers:
+          - name: severity
+            value: critical
+        receiver: pagerduty
+        continue: true
+      - matchers:
+          - name: severity
+            value: warning
+        receiver: slack
+  receivers:
+    - name: default
+      {{- if .Values.alertmanager.config.receivers.slack.enabled }}
+      slackConfigs:
+        - apiURL:
+            key: webhook
+            name: {{ include "exporters.fullname" . }}-slack
+          channel: {{ .Values.alertmanager.config.receivers.slack.channel | quote }}
+          sendResolved: true
+          title: '{{`{{ template "slack.default.title" . }}`}}'
+          text: '{{`{{ template "slack.default.text" . }}`}}'
+      {{- end }}
+    - name: slack
+      {{- if .Values.alertmanager.config.receivers.slack.enabled }}
+      slackConfigs:
+        - apiURL:
+            key: webhook
+            name: {{ include "exporters.fullname" . }}-slack
+          channel: {{ .Values.alertmanager.config.receivers.slack.channel | quote }}
+          sendResolved: true
+      {{- end }}
+    - name: pagerduty
+      {{- if .Values.alertmanager.config.receivers.pagerduty.enabled }}
+      pagerdutyConfigs:
+        - routingKey:
+            key: routingKey
+            name: {{ include "exporters.fullname" . }}-pagerduty
+          sendResolved: true
+      {{- end }}
+{{- if .Values.alertmanager.config.receivers.slack.enabled }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ include "exporters.fullname" . }}-slack
+  namespace: {{ include "exporters.namespace" . }}
+  labels:
+    {{- include "exporters.labels" . | nindent 4 }}
+type: Opaque
+stringData:
+  webhook: {{ .Values.alertmanager.config.receivers.slack.webhookUrl | quote }}
+{{- end }}
+{{- if .Values.alertmanager.config.receivers.pagerduty.enabled }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ include "exporters.fullname" . }}-pagerduty
+  namespace: {{ include "exporters.namespace" . }}
+  labels:
+    {{- include "exporters.labels" . | nindent 4 }}
+type: Opaque
+stringData:
+  routingKey: {{ .Values.alertmanager.config.receivers.pagerduty.routingKey | quote }}
+{{- end }}
+{{- end }}

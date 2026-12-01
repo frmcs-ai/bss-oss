@@ -1,0 +1,23 @@
+apiVersion: v2
+name: product-catalog
+description: |
+  Product catalog (TMF620). Commercial anchor: offerings, prices
+  (the single rating authority for charging-mediation), and product
+  specifications whose CFS references resolve into the TMF633 service
+  catalog. Immutable published versions, lifecycle-gated orderability.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.27.0-0"
+keywords:
+  - 5g
+  - bss
+  - tmforum
+  - tmf620
+  - product-catalog
+home: https://github.com/makemytechnology/mmt-studio-bss-oss
+sources:
+  - https://github.com/makemytechnology/mmt-studio-bss-oss/tree/main/impl/bss/product-catalog
+maintainers:
+  - name: MakeMyTechnology
+    email: support@makemytechnology.com

@@ -1,0 +1,23 @@
+apiVersion: v2
+name: service-ordering
+description: |
+  Service order orchestrator (TMF641). Decomposes CFS to RFS against the
+  service catalog, drives order items through TMF664 activation with
+  dependency sequencing and compensation, records outcomes in service
+  inventory, and emits TMF688 events on every transition.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.27.0-0"
+keywords:
+  - 5g
+  - oss
+  - tmforum
+  - tmf641
+  - service-ordering
+home: https://github.com/makemytechnology/mmt-studio-bss-oss
+sources:
+  - https://github.com/makemytechnology/mmt-studio-bss-oss/tree/main/impl/oss/service-ordering
+maintainers:
+  - name: MakeMyTechnology
+    email: support@makemytechnology.com

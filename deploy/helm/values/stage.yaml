@@ -1,0 +1,144 @@
+# stage overlay — production shape, smaller capacity, real alerting on.
+
+global:
+  imageRegistry: ghcr.io/makemytechnology
+  core:
+    nrf:  { url: http://nrf.5gc-stage.svc.cluster.local:8080 }
+    udr:  { url: http://udr.5gc-stage.svc.cluster.local:8080 }
+    udm:  { url: http://udm.5gc-stage.svc.cluster.local:8080 }
+    chf:  { url: http://chf.5gc-stage.svc.cluster.local:8080 }
+
+provisioning-gateway:
+  enabled: true
+  replicaCount: 2
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 70
+  config:
+    south:
+      nudr: { url: http://udr.5gc-stage.svc.cluster.local:8080, timeout: 3s, retries: 2 }
+      nudm: { url: http://udm.5gc-stage.svc.cluster.local:8080, timeout: 3s, retries: 2 }
+
+charging-mediation:
+  enabled: true
+  online:
+    replicaCount: 2
+    autoscaling:
+      enabled: true
+      minReplicas: 2
+      maxReplicas: 10
+      targetCPUUtilizationPercentage: 60
+  offline:
+    replicaCount: 2
+
+mns-northbound:
+  enabled: true
+  replicaCount: 2
+  persistence:
+    enabled: true
+    storageClass: ""
+    size: 20Gi
+  networkPolicy:
+    ingress:
+      fromNamespaces:
+        - oss-noc-stage
+        - bss-oss
+        - argocd
+
+intent-oss:
+  enabled: true
+  replicaCount: 2
+  persistence:
+    enabled: true
+    storageClass: ""
+    size: 5Gi
+
+service-ordering:
+  enabled: true
+  replicaCount: 2
+  persistence:
+    enabled: true
+    storageClass: ""
+    size: 5Gi
+
+event-management:
+  enabled: true
+  replicaCount: 2
+  persistence:
+    enabled: true
+    storageClass: ""
+    size: 10Gi
+  networkPolicy:
+    ingress:
+      fromNamespaces: [bss-oss, 5gc-stage, argocd]
+
+service-catalog:
+  enabled: true
+  replicaCount: 2
+  persistence:
+    enabled: true
+    storageClass: ""
+    size: 2Gi
+
+service-inventory:
+  enabled: true
+  replicaCount: 2
+  persistence:
+    enabled: true
+    storageClass: ""
+    size: 10Gi
+
+product-catalog:
+  enabled: true
+  replicaCount: 2
+  persistence:
+    enabled: true
+    storageClass: ""
+    size: 2Gi
+
+product-ordering:
+  enabled: true
+  replicaCount: 2
+  persistence:
+    enabled: true
+    storageClass: ""
+    size: 5Gi
+
+exporters:
+  enabled: true
+  alertmanager:
+    config:
+      receivers:
+        slack:
+          enabled: true
+          channel: "#noc-5g-stage"
+          # webhookUrl injected via ExternalSecret in real ops; this
+          # placeholder lets `helm template` succeed in CI.
+          webhookUrl: "https://hooks.slack.com/services/STAGE/PLACEHOLDER"
+        pagerduty: { enabled: false }
+
+portal:
+  enabled: true
+  replicaCount: 2
+  ingress:
+    enabled: true
+    className: "nginx"
+    hosts:
+      - host: portal.stage.bss-oss.example
+        paths: [{ path: /, pathType: Prefix }]
+    tls:
+      - hosts: [portal.stage.bss-oss.example]
+        secretName: portal-stage-tls
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6
+  config:
+    grafanaOrigin: "https://grafana.stage.bss-oss.example"
+  auth:
+    keycloak:
+      issuer: "https://idp.stage.bss-oss.example/realms/oss"
+      clientId: "mmt-portal"
+      clientSecret: "STAGE_PLACEHOLDER"

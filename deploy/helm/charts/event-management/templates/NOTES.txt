@@ -1,0 +1,17 @@
+event-management "{{ .Release.Name }}" rolled out into namespace
+"{{ .Release.Namespace }}".
+
+Event spine endpoints:
+  TMF688 : http://{{ include "event-management.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.service.httpPort }}{{ .Values.config.tmf688.basePath }}
+{{- if .Values.config.ves.enabled }}
+  VES 7.x: http://{{ include "event-management.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.service.httpPort }}{{ .Values.config.ves.listenerPath }}
+           (validated against {{ .Values.config.ves.schema }})
+{{- end }}
+
+Buffer : {{ .Values.config.buffer.retention }} / {{ .Values.config.buffer.maxEvents }} events
+Fan-out: {{ .Values.config.fanout.maxSubscribers }} subscribers max, park after
+         {{ .Values.config.fanout.parkAfterFailures }} failed deliveries
+
+Smoke test:
+  kubectl -n {{ .Release.Namespace }} run ev-curl --rm -it --image=curlimages/curl --restart=Never -- \
+    curl -s http://{{ include "event-management.fullname" . }}:{{ .Values.service.httpPort }}/healthz

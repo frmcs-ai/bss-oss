@@ -1,0 +1,63 @@
+{{- if and .Values.prometheusRules.enabled .Values.slo.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "exporters.fullname" . }}-slo
+  namespace: {{ include "exporters.namespace" . }}
+  labels:
+    {{- include "exporters.labels" . | nindent 4 }}
+    {{- with .Values.prometheusRules.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  groups:
+    {{- range .Values.slo.objectives }}
+    - name: slo.{{ .name }}
+      interval: 30s
+      rules:
+        - record: slo:{{ .name }}:sli
+          expr: |
+            ({{ .sli.good }})
+            /
+            ({{ .sli.total }})
+          labels:
+            slo: {{ .name }}
+            target: "{{ .target }}"
+            window: "{{ .window }}"
+
+        # Multi-window, multi-burn-rate alerts (Google SRE Workbook).
+        - alert: SLOBurnFast_{{ .name }}
+          expr: |
+            (
+              1 - (
+                ({{ .sli.good }} for 5m: sum_over_time((({{ .sli.good }}) / ({{ .sli.total }}))[5m:30s]))
+              )
+            ) > (14.4 * (1 - {{ .target }}))
+          for: 2m
+          labels:
+            severity: critical
+            slo: {{ .name }}
+          annotations:
+            summary: "Fast burn on SLO {{ .name }}"
+            description: |
+              {{ .description }} — burning the {{ .window }} error budget
+              faster than 14.4× over the last 5 minutes.
+
+        - alert: SLOBurnSlow_{{ .name }}
+          expr: |
+            (
+              1 - (
+                ({{ .sli.good }} for 1h: sum_over_time((({{ .sli.good }}) / ({{ .sli.total }}))[1h:1m]))
+              )
+            ) > (3 * (1 - {{ .target }}))
+          for: 15m
+          labels:
+            severity: warning
+            slo: {{ .name }}
+          annotations:
+            summary: "Slow burn on SLO {{ .name }}"
+            description: |
+              {{ .description }} — burning the {{ .window }} error budget
+              faster than 3× over the last hour.
+    {{- end }}
+{{- end }}

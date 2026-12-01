@@ -1,0 +1,203 @@
+image:
+  registry: ghcr.io/makemytechnology
+  repository: charging-mediation
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# Shared config rendered into a single ConfigMap and mounted into
+# both online and offline Deployments. Path-specific tuning lives
+# under .online and .offline below.
+config:
+  nchf:
+    converged:
+      bind: "0.0.0.0:8080"
+      idleTimeout: "5s"
+      maxConcurrentStreams: 2048
+    offlineOnly:
+      bind: "0.0.0.0:8081"
+  rating:
+    catalogUrl: "http://product-catalog.bss-oss.svc.cluster.local:8080/tmf-api/productCatalogManagement/v4"
+    cacheTtl: "60s"
+    grant:
+      defaultUnits: 10485760
+      minUnits: 524288
+      validity: "300s"
+      # Time-unit grant for voice/IMS sessions (TS 32.291
+      # requestedUnit.time — the mmt-ims-core S-CSCF CTF leg).
+      defaultSeconds: 300
+  events:
+    tmf635UsageUrl: "http://usage.bss-oss.svc.cluster.local:8080/tmf-api/usageManagement/v4"
+    tmf654BalanceUrl: "http://prepay-balance.bss-oss.svc.cluster.local:8080/tmf-api/prepayBalanceManagement/v4"
+    tmf677ConsumptionUrl: "http://usage-consumption.bss-oss.svc.cluster.local:8080/tmf-api/usageConsumptionManagement/v4"
+    tmf678BillUrl: "http://customer-bill.bss-oss.svc.cluster.local:8080/tmf-api/customerBillManagement/v4"
+  audit:
+    enabled: true
+    sinkUrl: "http://event-management.bss-oss.svc.cluster.local:8080/tmf-api/event/v4"
+  observability:
+    logLevel: info
+    logFormat: json
+    metricsBind: "0.0.0.0:9100"
+    tracing:
+      enabled: true
+      otlpEndpoint: "http://otel-collector.observability.svc.cluster.local:4317"
+
+# Online (prepaid) path. Lean, latency-sensitive.
+online:
+  enabled: true
+  replicaCount: 3
+  resources:
+    requests:
+      cpu: 500m
+      memory: 512Mi
+    limits:
+      cpu: 2000m
+      memory: 1Gi
+  # Short drain — prepaid sessions are short; long drain bloats p99.
+  terminationGracePeriodSeconds: 15
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 20
+    targetCPUUtilizationPercentage: 60
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 2
+  podLabels:
+    mmt.studio/path: online
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: ScheduleAnyway
+      labelSelector:
+        matchLabels:
+          app.kubernetes.io/name: charging-mediation
+          mmt.studio/path: online
+
+# Offline (postpaid) path. Throughput-sensitive, latency-tolerant.
+offline:
+  enabled: true
+  replicaCount: 2
+  resources:
+    requests:
+      cpu: 200m
+      memory: 1Gi
+    limits:
+      cpu: 2000m
+      memory: 4Gi
+  # Long drain — let batch flushes complete.
+  terminationGracePeriodSeconds: 120
+  autoscaling:
+    enabled: false
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+  podLabels:
+    mmt.studio/path: offline
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: ScheduleAnyway
+      labelSelector:
+        matchLabels:
+          app.kubernetes.io/name: charging-mediation
+          mmt.studio/path: offline
+
+# Services exposed (the chart creates one Service per path).
+service:
+  type: ClusterIP
+  online:
+    nchfPort: 8080
+    metricsPort: 9100
+  offline:
+    nchfPort: 8081
+    metricsPort: 9101
+  annotations: {}
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+  automountServiceAccountToken: false
+
+podAnnotations: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+probes:
+  liveness:
+    path: /healthz
+    initialDelaySeconds: 15
+    periodSeconds: 10
+    failureThreshold: 3
+  readiness:
+    path: /readyz
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    failureThreshold: 3
+
+metrics:
+  enabled: true
+  serviceMonitor:
+    enabled: true
+    namespace: ""
+    interval: 15s
+    scrapeTimeout: 10s
+    labels: {}
+
+networkPolicy:
+  enabled: true
+  ingress:
+    fromNamespaces:
+      - 5gc          # CHF lives in the core ns
+      - ims          # IMS core S-CSCF CTF (Nchf voice charging)
+      - bss-oss
+      - argocd
+  egress:
+    allowDNS: true
+    toCidrs: []
+    toServices:
+      - namespace: bss-oss
+        name: product-catalog
+        port: 8080
+      - namespace: bss-oss
+        name: usage
+        port: 8080
+      - namespace: bss-oss
+        name: prepay-balance
+        port: 8080
+      - namespace: bss-oss
+        name: usage-consumption
+        port: 8080
+      - namespace: bss-oss
+        name: customer-bill
+        port: 8080
+      - namespace: bss-oss
+        name: event-management
+        port: 8080
+      - namespace: observability
+        name: otel-collector
+        port: 4317
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+extraVolumes: []
+extraVolumeMounts: []
+extraEnv: []

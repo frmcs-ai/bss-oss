@@ -1,0 +1,190 @@
+image:
+  registry: ghcr.io/makemytechnology
+  repository: provisioning-gateway
+  tag: ""           # defaults to .Chart.AppVersion
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+replicaCount: 2
+
+# Application config rendered into ConfigMap and mounted at /etc/pgw/config.yaml
+config:
+  north:
+    bind: "0.0.0.0:8080"
+    tmf664:
+      basePath: "/tmf-api/resourceFunctionActivation/v4"
+      idempotency:
+        enabled: true
+        header: "Idempotency-Key"
+        ttl: "24h"
+  south:
+    nudr:
+      url: "http://udr.5gc.svc.cluster.local:8080"
+      timeout: "3s"
+      retries: 2
+    nudm:
+      url: "http://udm.5gc.svc.cluster.local:8080"
+      timeout: "3s"
+      retries: 2
+    # IMS core HSS provisioning endpoint (mmt-ims-core nf/hss admin
+    # surface, POST /provision). Empty = no IMS core in this
+    # deployment; activations carrying an `ims` characteristic are
+    # then refused rather than half-applied (src/south/chain.go).
+    hss:
+      url: "http://hss.ims.svc.cluster.local:8081"
+      timeout: "3s"
+  events:
+    # Lifecycle + drift events fan out on the spine; empty disables
+    # emission (isolated dev).
+    tmf688Url: "http://event-management.bss-oss.svc.cluster.local:8080/tmf-api/event/v4"
+  reconciler:
+    enabled: true
+    interval: "5m"
+    tmf638Url: "http://service-inventory.bss-oss.svc.cluster.local:8080"
+    driftEventTopic: "tmf688.drift.provisioning"
+  observability:
+    logLevel: info
+    logFormat: json
+    metricsBind: "0.0.0.0:9100"
+    tracing:
+      enabled: true
+      otlpEndpoint: "http://otel-collector.observability.svc.cluster.local:4317"
+
+service:
+  type: ClusterIP
+  httpPort: 8080
+  metricsPort: 9100
+  annotations: {}
+
+ingress:
+  enabled: false
+  className: ""
+  hosts: []
+  tls: []
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+  automountServiceAccountToken: false
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 1000m
+    memory: 512Mi
+
+# Liveness/readiness contract is mandatory per deploy/README.md
+probes:
+  liveness:
+    path: /healthz
+    initialDelaySeconds: 15
+    periodSeconds: 10
+    failureThreshold: 3
+  readiness:
+    path: /readyz
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    failureThreshold: 3
+
+# Graceful shutdown: drain in-flight TMF664 requests + flush pending
+# Nudr writes before SIGKILL.
+terminationGracePeriodSeconds: 45
+
+metrics:
+  enabled: true
+  serviceMonitor:
+    enabled: true
+    namespace: ""
+    interval: 30s
+    scrapeTimeout: 10s
+    labels: {}
+    relabelings: []
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 75
+
+# NetworkPolicy: deny by default; declare every peer below.
+networkPolicy:
+  enabled: true
+  ingress:
+    fromNamespaces:
+      - bss-oss
+      - argocd
+  egress:
+    # Allow DNS
+    allowDNS: true
+    # Cluster CIDRs for SBI peers — override per env.
+    toCidrs: []
+    # Explicit named peers — UDR/UDM live in the 5G core ns.
+    toServices:
+      - namespace: 5gc
+        name: udr
+        port: 8080
+      - namespace: 5gc
+        name: udm
+        port: 8080
+      - namespace: bss-oss
+        name: service-inventory
+        port: 8080
+      # IMS core HSS (TMF664 `ims` characteristic → HSS /provision).
+      - namespace: ims
+        name: hss
+        port: 8081
+      - namespace: observability
+        name: otel-collector
+        port: 4317
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# Spread provisioning-gateway pods across zones/nodes by default so a
+# single AZ or node loss doesn't take BSS provisioning offline.
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: topology.kubernetes.io/zone
+    whenUnsatisfiable: ScheduleAnyway
+    labelSelector:
+      matchLabels:
+        app.kubernetes.io/name: provisioning-gateway
+  - maxSkew: 1
+    topologyKey: kubernetes.io/hostname
+    whenUnsatisfiable: ScheduleAnyway
+    labelSelector:
+      matchLabels:
+        app.kubernetes.io/name: provisioning-gateway
+
+extraVolumes: []
+extraVolumeMounts: []
+extraEnv: []

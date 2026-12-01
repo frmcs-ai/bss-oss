@@ -1,0 +1,68 @@
+{{- if and .Values.online.enabled .Values.online.autoscaling.enabled }}
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ include "charging-mediation.pathFullname" (dict "root" . "path" "online") }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "charging-mediation.labels" . | nindent 4 }}
+    mmt.studio/path: online
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ include "charging-mediation.pathFullname" (dict "root" . "path" "online") }}
+  minReplicas: {{ .Values.online.autoscaling.minReplicas }}
+  maxReplicas: {{ .Values.online.autoscaling.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ .Values.online.autoscaling.targetCPUUtilizationPercentage }}
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+        - type: Percent
+          value: 25
+          periodSeconds: 60
+    scaleUp:
+      # Online (prepaid) path needs aggressive scale-up — a CCR backlog
+      # turns into a real revenue hit fast.
+      stabilizationWindowSeconds: 15
+      policies:
+        - type: Percent
+          value: 200
+          periodSeconds: 30
+        - type: Pods
+          value: 4
+          periodSeconds: 30
+      selectPolicy: Max
+{{- end }}
+{{- if and .Values.offline.enabled .Values.offline.autoscaling.enabled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ include "charging-mediation.pathFullname" (dict "root" . "path" "offline") }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "charging-mediation.labels" . | nindent 4 }}
+    mmt.studio/path: offline
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ include "charging-mediation.pathFullname" (dict "root" . "path" "offline") }}
+  minReplicas: {{ .Values.offline.autoscaling.minReplicas }}
+  maxReplicas: {{ .Values.offline.autoscaling.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ .Values.offline.autoscaling.targetCPUUtilizationPercentage | default 75 }}
+{{- end }}

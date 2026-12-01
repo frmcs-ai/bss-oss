@@ -1,0 +1,24 @@
+apiVersion: v2
+name: portal
+description: |
+  Operator-grade BSS/OSS portal — single Next.js app exposing eight
+  role-gated personas (NOC, Care, Catalog, Provisioning, Charging,
+  Intent, AI/ML, Admin) over OIDC, with the NOC fully wired to
+  mns-northbound, Prometheus, and the Grafana dashboards published
+  by deploy/helm/charts/exporters.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.27.0-0"
+keywords:
+  - 5g
+  - bss
+  - oss
+  - portal
+  - nextjs
+home: https://github.com/makemytechnology/mmt-studio-bss-oss
+sources:
+  - https://github.com/makemytechnology/mmt-studio-bss-oss/tree/main/portal
+maintainers:
+  - name: MakeMyTechnology
+    email: support@makemytechnology.com

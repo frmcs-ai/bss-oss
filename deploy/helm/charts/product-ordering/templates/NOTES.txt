@@ -1,0 +1,15 @@
+product-ordering "{{ .Release.Name }}" rolled out into namespace
+"{{ .Release.Namespace }}".
+
+TMF622 Product Ordering API:
+  Base: http://{{ include "product-ordering.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.service.httpPort }}{{ .Values.config.tmf622.basePath }}
+
+Validation + decomposition targets:
+  - TMF620 catalog  : {{ .Values.config.validation.productCatalogUrl }}
+                      (price grandfathering: {{ .Values.config.validation.priceGrace }})
+  - TMF641 ordering : {{ .Values.config.south.serviceOrderingUrl }}
+  - TMF688 events   : {{ .Values.config.events.tmf688Url }}
+
+Smoke test:
+  kubectl -n {{ .Release.Namespace }} run po-curl --rm -it --image=curlimages/curl --restart=Never -- \
+    curl -s http://{{ include "product-ordering.fullname" . }}:{{ .Values.service.httpPort }}/healthz

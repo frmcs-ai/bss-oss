@@ -1,0 +1,27 @@
+apiVersion: v2
+name: charging-mediation
+description: |
+  BSS charging mediation: CHF (Nchf_ConvergedCharging,
+  Nchf_OfflineOnlyCharging — TS 32.290, TS 32.291, TS 29.594) ↔
+  TMF635 / TMF654 / TMF677 / TMF678. Two Deployments, one tuned
+  for online (prepaid, sub-100 ms p99) and one for offline
+  (postpaid, batch).
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.27.0-0"
+keywords:
+  - 5g
+  - bss
+  - chf
+  - charging
+  - tmf635
+  - tmf654
+  - tmf677
+  - tmf678
+home: https://github.com/makemytechnology/mmt-studio-bss-oss
+sources:
+  - https://github.com/makemytechnology/mmt-studio-bss-oss/tree/main/impl/bss/charging-mediation
+maintainers:
+  - name: MakeMyTechnology
+    email: support@makemytechnology.com

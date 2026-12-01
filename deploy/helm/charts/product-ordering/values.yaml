@@ -1,0 +1,162 @@
+image:
+  registry: ghcr.io/makemytechnology
+  repository: product-ordering
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+replicaCount: 2
+
+config:
+  tmf622:
+    bind: "0.0.0.0:8080"
+    basePath: "/tmf-api/productOrderingManagement/v4"
+  authn:
+    mode: "oauth2"
+    issuerUrl: "https://idp.operator.example/realms/oss"
+    audiences:
+      - "product-ordering"
+  store:
+    # Product order state; swap to postgres via env overlay for HA.
+    driver: "embedded"
+    path: "/var/lib/product-ordering/store"
+  validation:
+    # Offer + price + characteristic checks against the catalog.
+    productCatalogUrl: "http://product-catalog.bss-oss.svc.cluster.local:8080/tmf-api/productCatalogManagement/v4"
+    # Quoted-price grace: accept a superseded POP version this long after
+    # replacement (grandfathering window for in-flight quotes).
+    priceGrace: "72h"
+  south:
+    # CFS decomposition target (TMF641).
+    serviceOrderingUrl: "http://service-ordering.bss-oss.svc.cluster.local:8080/tmf-api/serviceOrdering/v4"
+  events:
+    tmf688Url: "http://event-management.bss-oss.svc.cluster.local:8080/tmf-api/event/v4"
+  observability:
+    logLevel: info
+    logFormat: json
+    metricsBind: "0.0.0.0:9100"
+    tracing:
+      enabled: true
+      otlpEndpoint: "http://otel-collector.observability.svc.cluster.local:4317"
+
+service:
+  type: ClusterIP
+  httpPort: 8080
+  metricsPort: 9100
+  annotations: {}
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+  automountServiceAccountToken: false
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 1000m
+    memory: 512Mi
+
+probes:
+  liveness:
+    path: /healthz
+    initialDelaySeconds: 20
+    periodSeconds: 10
+    failureThreshold: 3
+  readiness:
+    path: /readyz
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    failureThreshold: 3
+
+terminationGracePeriodSeconds: 60
+
+# PVC for the embedded order store. With the postgres driver this stays
+# disabled and state lives in the database instead.
+persistence:
+  enabled: true
+  storageClass: ""
+  accessModes:
+    - ReadWriteOnce
+  size: 5Gi
+  mountPath: /var/lib/product-ordering/store
+
+metrics:
+  enabled: true
+  serviceMonitor:
+    enabled: true
+    namespace: ""
+    interval: 30s
+    scrapeTimeout: 10s
+    labels: {}
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+
+networkPolicy:
+  enabled: true
+  ingress:
+    # Order channels: portal, camara-gateway.
+    fromNamespaces:
+      - bss-oss
+      - argocd
+  egress:
+    allowDNS: true
+    toCidrs: []
+    toServices:
+      - namespace: bss-oss
+        name: product-catalog
+        port: 8080
+      - namespace: bss-oss
+        name: service-ordering
+        port: 8080
+      - namespace: bss-oss
+        name: event-management
+        port: 8080
+      - namespace: observability
+        name: otel-collector
+        port: 4317
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: topology.kubernetes.io/zone
+    whenUnsatisfiable: ScheduleAnyway
+    labelSelector:
+      matchLabels:
+        app.kubernetes.io/name: product-ordering
+
+extraVolumes: []
+extraVolumeMounts: []
+extraEnv: []

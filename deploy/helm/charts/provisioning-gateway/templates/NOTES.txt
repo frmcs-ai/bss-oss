@@ -1,0 +1,16 @@
+provisioning-gateway "{{ .Release.Name }}" rolled out into namespace
+"{{ .Release.Namespace }}".
+
+North contract (BSS → here):
+  http://{{ include "provisioning-gateway.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.service.httpPort }}{{ .Values.config.north.tmf664.basePath }}
+
+South contracts (here → 5G core):
+  Nudr: {{ .Values.config.south.nudr.url }}
+  Nudm: {{ .Values.config.south.nudm.url }}
+
+Smoke test:
+  kubectl -n {{ .Release.Namespace }} run pgw-curl --rm -it --image=curlimages/curl --restart=Never -- \
+    curl -s http://{{ include "provisioning-gateway.fullname" . }}:{{ .Values.service.httpPort }}/healthz
+
+Metrics scrape (Prom-style):
+  curl http://{{ include "provisioning-gateway.fullname" . }}:{{ .Values.service.metricsPort }}/metrics

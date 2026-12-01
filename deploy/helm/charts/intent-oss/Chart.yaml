@@ -1,0 +1,25 @@
+apiVersion: v2
+name: intent-oss
+description: |
+  Intent manager (TMF921 northbound, 3GPP TS 28.312 southbound).
+  Decomposes declarative intents into TMF641 service orders and
+  TS 28.312 Intent MOIs, and runs the ETSI ZSM 016 fulfilment
+  assessment loop against TS 28.554 KPIs.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.27.0-0"
+keywords:
+  - 5g
+  - oss
+  - tmforum
+  - tmf921
+  - ts28312
+  - intent
+  - autonomous-networks
+home: https://github.com/makemytechnology/mmt-studio-bss-oss
+sources:
+  - https://github.com/makemytechnology/mmt-studio-bss-oss/tree/main/impl/oss/intent-oss
+maintainers:
+  - name: MakeMyTechnology
+    email: support@makemytechnology.com

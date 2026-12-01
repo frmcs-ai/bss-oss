@@ -1,0 +1,32 @@
+exporters "{{ .Release.Name }}" installed into namespace
+"{{ .Release.Namespace }}".
+
+Resources rendered:
+{{- if .Values.prometheusRules.enabled }}
+  - PrometheusRule  recording  ({{ include "exporters.fullname" . }}-recording)
+  - PrometheusRule  alerts     ({{ include "exporters.fullname" . }}-alerts)
+{{- if .Values.slo.enabled }}
+  - PrometheusRule  slo        ({{ include "exporters.fullname" . }}-slo)
+{{- end }}
+{{- end }}
+{{- if .Values.alertmanager.config.enabled }}
+  - AlertmanagerConfig         ({{ include "exporters.fullname" . }})
+{{- end }}
+{{- if .Values.grafana.dashboards.enabled }}
+  - Grafana dashboards (ConfigMaps with label {{ .Values.grafana.dashboards.sidecarLabel.key }}={{ .Values.grafana.dashboards.sidecarLabel.value }}):
+      * dash-bss-overview, dash-slice, dash-mns
+{{- end }}
+  - ConfigMap probable-cause-map (TS 28.545 mapping for NOC parity)
+{{- if .Values.logs.promtail.enabled }}
+  - ConfigMap promtail scrape snippet
+{{- end }}
+{{- if .Values.logs.vector.enabled }}
+  - ConfigMap vector pipeline
+{{- end }}
+
+Notes:
+  - This chart assumes the operator runs the kube-prometheus-stack
+    Prometheus operator. The ruleSelector on the Prometheus CR must
+    match labels in .Values.prometheusRules.labels.
+  - Grafana dashboard ConfigMaps assume the grafana-operator sidecar
+    label scheme; tune via .Values.grafana.dashboards.sidecarLabel.

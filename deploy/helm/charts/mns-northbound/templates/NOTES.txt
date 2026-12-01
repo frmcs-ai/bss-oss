@@ -1,0 +1,23 @@
+mns-northbound "{{ .Release.Name }}" rolled out into namespace
+"{{ .Release.Namespace }}".
+
+MnS endpoints (TS 28.532 stage-3 HTTP/JSON):
+  Base: http://{{ include "mns-northbound.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.service.httpPort }}{{ .Values.config.mns.basePath }}
+
+Enabled MnS:
+{{- if .Values.config.mns.services.provisioning.enabled }}
+  - Provisioning MnS  (TS 28.532 §11.1, NRM = {{ .Values.config.mns.nrmVersion }})
+{{- end }}
+{{- if .Values.config.mns.services.fault.enabled }}
+  - Fault MnS         (TS 28.532 §11.2 + TS 28.545)
+{{- end }}
+{{- if .Values.config.mns.services.performance.enabled }}
+  - Performance MnS   (TS 28.532 §11.3 + TS 28.550/552/554)
+    Measurement files written to: {{ .Values.persistence.mountPath }}
+{{- end }}
+
+TMF688 fan-out: {{ .Values.config.fault.tmf688Url }}
+
+Smoke test:
+  kubectl -n {{ .Release.Namespace }} run mns-curl --rm -it --image=curlimages/curl --restart=Never -- \
+    curl -s http://{{ include "mns-northbound.fullname" . }}:{{ .Values.service.httpPort }}/healthz

@@ -1,0 +1,3 @@
+# Static assets served at the site root by Next.js. Kept tracked so the
+# Docker runner stage (COPY /app/public) has a directory to copy even
+# when no assets exist yet.

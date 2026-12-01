@@ -1,0 +1,76 @@
+nameOverride: ""
+fullnameOverride: ""
+
+# This chart is a config bundle; nothing here runs as a pod.
+# All resources land in the kube-prometheus-stack namespaces below.
+
+prometheusRules:
+  enabled: true
+  # Where the kube-prometheus-stack Prometheus operator looks. Most
+  # installs scope it to the same namespace as the operator; some
+  # use a label selector across all namespaces.
+  namespace: ""             # default = release namespace
+  # Selector label used by the Prometheus CR's ruleSelector.
+  labels:
+    prometheus: kube-prometheus
+    role: alert-rules
+
+grafana:
+  dashboards:
+    enabled: true
+    # ConfigMap label the grafana sidecar watches for dashboards.
+    sidecarLabel:
+      key: grafana_dashboard
+      value: "1"
+    # Folder annotation the sidecar uses to organise the dashboards.
+    folderAnnotation:
+      key: grafana_folder
+      value: MMT-5G
+
+alertmanager:
+  config:
+    enabled: true
+    # If true, render an AlertmanagerConfig CR (kube-prometheus-stack
+    # `alertmanagerConfigSelector` must match these labels).
+    labels:
+      alertmanagerConfig: mmt-bss-oss
+    receivers:
+      slack:
+        enabled: false
+        webhookUrl: "https://hooks.slack.com/services/REPLACE/ME"
+        channel: "#noc-5g"
+      pagerduty:
+        enabled: false
+        routingKey: "REPLACE_ME"
+
+logs:
+  promtail:
+    enabled: true
+  vector:
+    enabled: false
+
+# SLOs we publish. Burn-rate alerts derive from these.
+slo:
+  enabled: true
+  objectives:
+    - name: charging-online-availability
+      description: "Online charging (prepaid) CCR success rate"
+      target: 0.999
+      window: "30d"
+      sli:
+        good: 'sum(rate(charging_mediation_nchf_ccr_total{path="online",code=~"2.."}[5m]))'
+        total: 'sum(rate(charging_mediation_nchf_ccr_total{path="online"}[5m]))'
+    - name: charging-online-latency
+      description: "Online charging CCR p99 < 100ms"
+      target: 0.99
+      window: "30d"
+      sli:
+        good: 'sum(rate(charging_mediation_nchf_ccr_duration_seconds_bucket{path="online",le="0.1"}[5m]))'
+        total: 'sum(rate(charging_mediation_nchf_ccr_duration_seconds_count{path="online"}[5m]))'
+    - name: provisioning-success
+      description: "TMF664 activations that round-trip to Nudr"
+      target: 0.995
+      window: "30d"
+      sli:
+        good: 'sum(rate(provisioning_gateway_tmf664_total{code=~"2.."}[5m]))'
+        total: 'sum(rate(provisioning_gateway_tmf664_total[5m]))'

@@ -1,0 +1,21 @@
+intent-oss "{{ .Release.Name }}" rolled out into namespace
+"{{ .Release.Namespace }}".
+
+TMF921 Intent Management API:
+  Base: http://{{ include "intent-oss.fullname" . }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.service.httpPort }}{{ .Values.config.tmf921.basePath }}
+
+Southbound targets:
+  - TMF641 service orders : {{ .Values.config.decomposition.serviceOrderingUrl }}
+  - TS 28.312 Intent MOIs : {{ .Values.config.decomposition.mnsUrl }} (NRM = {{ .Values.config.decomposition.intentNrmRelease }})
+
+Fulfilment loop (ZSM 016):
+  KPI source  : {{ .Values.config.assessment.prometheusUrl }}
+  Evaluation  : every {{ .Values.config.assessment.evaluationInterval }}
+  intentReport: onChange + every {{ .Values.config.assessment.reporting.periodic }}
+
+Conflict policy: {{ .Values.config.conflicts.policy }}
+TMF688 fan-out : {{ .Values.config.events.tmf688Url }}
+
+Smoke test:
+  kubectl -n {{ .Release.Namespace }} run intent-curl --rm -it --image=curlimages/curl --restart=Never -- \
+    curl -s http://{{ include "intent-oss.fullname" . }}:{{ .Values.service.httpPort }}/healthz

@@ -1,0 +1,133 @@
+# lab-k3d overlay — the BSS/OSS control plane on a single-node k3d cluster
+# beside the mmt-5gc core (namespace `mmt-5gc`), e.g. the gnb-dev box.
+#
+# Scope: the portal-functional minimum — portal, swlcm, mns-northbound,
+# event-management, provisioning-gateway. The portal's Care / Catalog /
+# Charging / AI personas are mock-backed (portal/src/lib/mock), so the
+# services behind them stay off here.
+#
+# Every assumption the charts make about a production cluster is switched
+# off rather than emulated: no Prometheus Operator (ServiceMonitor CRDs),
+# no NetworkPolicy enforcement, no OTel tracing, no PVC except swlcm's
+# single-writer repository. The charts' peer URLs are written against
+# bare chart names (http://mns-northbound.bss-oss.svc...), so every
+# subchart pins `fullnameOverride` to its chart name; swlcm names itself
+# `<release>-swlcm` unconditionally, hence the release name `mmt` below.
+#
+# Not in this file (created on the target, see deploy/lab-k3d/README.md):
+#   - Secret `portal-auth`      AUTH_SECRET, AUTH_KEYCLOAK_{ID,SECRET,ISSUER}
+#   - Secret `swlcm-credentials` api-token
+#   - the Keycloak admin + realm credentials
+#   - swlcm.image.digest        the digest of the locally built image
+#                               (--set at install time; it changes per build)
+#
+# Install (release `mmt`, namespace `bss-oss`):
+#   helm upgrade --install mmt deploy/helm/charts/mmt-bss-oss -n bss-oss \
+#     --create-namespace -f deploy/helm/values/lab-k3d.yaml \
+#     --set swlcm.image.digest=sha256:<digest>
+
+global:
+  imageRegistry: ghcr.io/makemytechnology
+
+provisioning-gateway:
+  enabled: true
+  fullnameOverride: provisioning-gateway
+  replicaCount: 1
+  podDisruptionBudget: { enabled: false }
+  autoscaling: { enabled: false }
+  topologySpreadConstraints: []
+  metrics: { enabled: false, serviceMonitor: { enabled: false } }
+  networkPolicy: { enabled: false }
+  resources:
+    requests: { cpu: 50m,  memory: 64Mi }
+    limits:   { cpu: 500m, memory: 256Mi }
+  config:
+    observability: { tracing: { enabled: false } }   # no OTel collector in this lab
+    south:
+      # The core's UDR/UDM live in namespace mmt-5gc (the chart default
+      # says `5gc`; docs/configuration-management.md records the drift).
+      nudr: { url: http://udr.mmt-5gc.svc.cluster.local:8080, timeout: 5s, retries: 1 }
+      nudm: { url: http://udm.mmt-5gc.svc.cluster.local:8080, timeout: 5s, retries: 1 }
+      hss:  { url: "" }   # no IMS core in this lab
+    events:
+      tmf688Url: http://event-management.bss-oss.svc.cluster.local:8080/tmf-api/event/v4
+    reconciler:
+      enabled: false
+
+mns-northbound:
+  enabled: true
+  fullnameOverride: mns-northbound
+  replicaCount: 1
+  podDisruptionBudget: { enabled: false }
+  autoscaling: { enabled: false }
+  topologySpreadConstraints: []
+  persistence: { enabled: false }   # perf-files on emptyDir; the default asks for a 50Gi RWX PVC
+  metrics: { enabled: false, serviceMonitor: { enabled: false } }
+  networkPolicy: { enabled: false }
+  resources:
+    requests: { cpu: 50m,  memory: 128Mi }
+    limits:   { cpu: 500m, memory: 512Mi }
+  config:
+    observability: { tracing: { enabled: false } }
+
+event-management:
+  enabled: true
+  fullnameOverride: event-management
+  replicaCount: 1
+  podDisruptionBudget: { enabled: false }
+  autoscaling: { enabled: false }
+  topologySpreadConstraints: []
+  persistence: { enabled: false }   # replay buffer on emptyDir
+  metrics: { enabled: false, serviceMonitor: { enabled: false } }
+  networkPolicy: { enabled: false }
+  resources:
+    requests: { cpu: 50m,  memory: 128Mi }
+    limits:   { cpu: 500m, memory: 512Mi }
+  config:
+    observability: { tracing: { enabled: false } }
+    buffer: { retention: "24h", maxEvents: 100000 }
+
+# Off: mock-backed in the portal, or need infrastructure this lab does not run.
+charging-mediation: { enabled: false }   # only if the core's CHF client is pointed at it
+intent-oss:         { enabled: false }
+service-ordering:   { enabled: false }
+service-catalog:    { enabled: false }
+service-inventory:  { enabled: false }
+product-catalog:    { enabled: false }
+product-ordering:   { enabled: false }
+exporters:          { enabled: false }   # PrometheusRule/AlertmanagerConfig CRs need kube-prometheus-stack
+
+portal:
+  enabled: true
+  fullnameOverride: portal
+  replicaCount: 1
+  podDisruptionBudget: { enabled: false }
+  autoscaling: { enabled: false }
+  topologySpreadConstraints: []
+  networkPolicy: { enabled: false }
+  # Reached over an SSH tunnel + `kubectl port-forward svc/portal 3000:3000`;
+  # the chart's ingress carries nginx annotations that k3d's Traefik ignores.
+  ingress: { enabled: false }
+  resources:
+    requests: { cpu: 50m,  memory: 128Mi }
+    limits:   { cpu: 500m, memory: 384Mi }
+  config:
+    grafanaOrigin: ""            # no Grafana in this lab; the NOC embeds render empty
+    mnsNorthboundUrl: http://mns-northbound.bss-oss.svc.cluster.local:8080
+    softwareLifecycle:
+      url: http://mmt-swlcm.bss-oss.svc.cluster.local:8080   # <release>-swlcm, release `mmt`
+    tmf:
+      eventMgmtUrl: http://event-management.bss-oss.svc.cluster.local:8080/tmf-api/event/v4
+  auth:
+    secret: { create: false }
+    existingSecret: portal-auth
+  softwareLifecycle:
+    existingSecret: swlcm-credentials
+  extraEnv:
+    - { name: PORTAL_LLM, value: "0" }   # no LLM backend here; disables the Intent Copilot
+
+swlcm:
+  enabled: true
+  credentials: { existingSecret: swlcm-credentials }
+  networkPolicy: { enabled: false }
+  # image.digest is passed at install time (see header).

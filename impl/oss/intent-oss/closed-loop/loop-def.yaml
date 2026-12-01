@@ -1,0 +1,31 @@
+# ZSM closed-loop definition — intent fulfilment assessment.
+# Pattern citations per repo convention (impl/oss/README.md).
+loop:
+  id: intent-fulfilment-assessment
+  owner: intent-oss
+  standards:
+    - ref: "ETSI GS ZSM 016 v1.1.1"
+      clause: "intent-driven closed loops — fulfilment assessment"
+    - ref: "ETSI GS ZSM 009-1 v1.1.1"
+      clause: "closed-loop enablers (goal, context, escalation)"
+    - ref: "ETSI GS ZSM 009-2 v1.1.1"
+      clause: "solution pattern: SLS assurance loop, adapted to intent targets"
+  anMaturityTarget: "L3"   # IG1218 — conditional autonomy
+  stages:
+    monitor:
+      source: prometheus            # exporters/ pipeline
+      inputs: "TS 28.554 KPIs scoped per intentExpectation target"
+    analyze:
+      method: rule-based-threshold  # phase 1
+      phase2: "TS 28.104 MDA degradation prediction via mda-adapter (see ai-canvas.md)"
+    decide:
+      policy: "keep | escalate | re-decompose"
+      conflictPolicy: reject        # negotiate behind config flag
+    act:
+      targets:
+        - "TMF641 service order patch (service-ordering)"
+        - "TS 28.312 IntentExpectation MOI update (mns-northbound)"
+      escalation: "TMF688 event → incident-management (TMF724)"
+  reporting:
+    intentReport: "onChange + periodic (TMF921)"
+    events: "TMF688 on every state transition"

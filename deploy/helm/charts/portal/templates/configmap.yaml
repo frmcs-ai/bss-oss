@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "portal.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "portal.labels" . | nindent 4 }}
+data:
+  NEXT_PUBLIC_APP_NAME: {{ .Values.config.appName | quote }}
+  NEXT_PUBLIC_DEFAULT_LOCALE: {{ .Values.config.defaultLocale | quote }}
+  NEXT_PUBLIC_SUPPORTED_LOCALES: {{ .Values.config.supportedLocales | quote }}
+  NEXT_PUBLIC_GRAFANA_ORIGIN: {{ .Values.config.grafanaOrigin | quote }}
+  NEXT_PUBLIC_GRAFANA_DASHBOARD_BSS: {{ .Values.config.dashboards.bss | quote }}
+  NEXT_PUBLIC_GRAFANA_DASHBOARD_SLICE: {{ .Values.config.dashboards.slice | quote }}
+  NEXT_PUBLIC_GRAFANA_DASHBOARD_MNS: {{ .Values.config.dashboards.mns | quote }}
+  PROMETHEUS_URL: {{ .Values.config.prometheusUrl | quote }}
+  MNS_NORTHBOUND_URL: {{ .Values.config.mnsNorthboundUrl | quote }}
+  SWLCM_URL: {{ required "portal.config.softwareLifecycle.url is required" .Values.config.softwareLifecycle.url | quote }}
+  SWLCM_API_TOKEN_FILE: {{ printf "/var/run/secrets/swlcm/%s" (required "portal.softwareLifecycle.apiTokenKey is required" .Values.softwareLifecycle.apiTokenKey) | quote }}
+  {{- /* The TMF URLs are optional in the portal's env schema
+         (src/lib/env.ts: z.string().url().optional()). Optional means
+         ABSENT: an empty string is present and fails the URL check, and
+         the portal then refuses to start with "Invalid server
+         environment". Render each key only when a value is set. */}}
+  {{- with .Values.config.tmf.eventMgmtUrl }}
+  TMF_EVENT_MGMT_URL: {{ . | quote }}
+  {{- end }}
+  {{- with .Values.config.tmf.incidentMgmtUrl }}
+  TMF_INCIDENT_MGMT_URL: {{ . | quote }}
+  {{- end }}
+  {{- with .Values.config.tmf.troubleTicketUrl }}
+  TMF_TROUBLE_TICKET_URL: {{ . | quote }}
+  {{- end }}
+  {{- with .Values.config.tmf.serviceProblemUrl }}
+  TMF_SERVICE_PROBLEM_URL: {{ . | quote }}
+  {{- end }}
+  {{- with .Values.config.tmf.serviceTestUrl }}
+  TMF_SERVICE_TEST_URL: {{ . | quote }}
+  {{- end }}
+  AUTH_TRUST_HOST: "true"

@@ -1,0 +1,221 @@
+{
+  "app": {
+    "name": "MMT Studio BSS/OSS",
+    "tagline": "Operator-grade control plane for the MMT 5G stack"
+  },
+  "common": {
+    "loading": "Loading…",
+    "empty": "No data",
+    "error": "Something went wrong",
+    "retry": "Retry",
+    "search": "Search",
+    "refresh": "Refresh",
+    "cancel": "Cancel",
+    "save": "Save",
+    "close": "Close",
+    "ackThis": "Acknowledge",
+    "clearThis": "Clear",
+    "viewDetails": "View details",
+    "lastUpdated": "Last updated {ts}",
+    "comingSoon": "Coming soon",
+    "needsBackend": "This view ships when its backend lands in impl/",
+    "live": "Live",
+    "pending": "Pending"
+  },
+  "shell": {
+    "skipToContent": "Skip to content",
+    "search": "Search",
+    "themeToggle": "Toggle theme",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "themeHc": "High contrast",
+    "localeSwitcher": "Language",
+    "signOut": "Sign out",
+    "signedInAs": "Signed in as {name}",
+    "noPermission": "You don't have access to this area",
+    "persona": {
+      "noc": {
+        "title": "NOC",
+        "subtitle": "Network operations centre"
+      },
+      "care": {
+        "title": "Care",
+        "subtitle": "Customer service"
+      },
+      "catalog": {
+        "title": "Catalog",
+        "subtitle": "Catalog studio"
+      },
+      "provisioning": {
+        "title": "Provisioning",
+        "subtitle": "Order to activation"
+      },
+      "charging": {
+        "title": "Charging",
+        "subtitle": "Mediation + billing"
+      },
+      "intent": {
+        "title": "Intent",
+        "subtitle": "TMF921 intent studio"
+      },
+      "ai": {
+        "title": "AI/ML",
+        "subtitle": "Model lifecycle"
+      },
+      "config": {
+        "title": "Network Config",
+        "subtitle": "5GC NF + slice configuration (SA5)"
+      },
+      "cli": {
+        "title": "Console",
+        "subtitle": "CLI over the live BSS/OSS APIs"
+      },
+      "admin": {
+        "title": "Admin",
+        "subtitle": "Users + audit + tenants"
+      }
+    },
+    "nav": {
+      "noc": {
+        "overview": "Overview",
+        "alarms": "Alarms",
+        "performance": "Performance",
+        "slices": "Slices",
+        "sessions": "PDU Sessions",
+        "topology": "Topology",
+        "tests": "Service tests",
+        "problems": "Service problems",
+        "observability": "Observability"
+      },
+      "care": {
+        "overview": "Overview",
+        "subscriber": "Subscriber 360",
+        "tickets": "Trouble tickets",
+        "orders": "Orders",
+        "billing": "Billing"
+      },
+      "catalog": {
+        "overview": "Overview",
+        "product": "Products",
+        "service": "Services",
+        "resource": "Resources",
+        "slice": "Slice templates",
+        "charging": "Charging policies"
+      },
+      "provisioning": {
+        "overview": "Overview",
+        "orders": "Orders",
+        "activations": "Activations",
+        "drift": "Drift"
+      },
+      "charging": {
+        "overview": "Overview",
+        "cdr": "CDR explorer",
+        "balance": "Balances",
+        "rating": "Rating",
+        "bills": "Bills"
+      },
+      "intent": {
+        "overview": "Overview",
+        "copilot": "Copilot",
+        "assurance": "Assurance",
+        "designer": "Designer",
+        "conflicts": "Conflicts",
+        "trace": "Trace"
+      },
+      "ai": {
+        "overview": "Overview",
+        "models": "Models",
+        "training": "Training",
+        "inference": "Inference",
+        "drift": "Drift"
+      },
+      "config": {
+        "overview": "Overview"
+      },
+      "cli": {
+        "console": "Console"
+      },
+      "admin": {
+        "overview": "Overview",
+        "users": "Users",
+        "audit": "Audit",
+        "tenants": "Tenants",
+        "deployments": "Deployments",
+        "infrastructure": "Infrastructure",
+        "software": "Software"
+      }
+    }
+  },
+  "noc": {
+    "overview": {
+      "title": "Network operations overview",
+      "headline": "Live posture across the 5G core, BSS, and OSS",
+      "kpis": {
+        "criticalAlarms": "Critical alarms",
+        "majorAlarms": "Major alarms",
+        "onlineCcrP99": "Online CCR p99",
+        "onlineCcrSuccess": "Online CCR success",
+        "activeSessions": "Active sessions",
+        "registeredUe": "Registered UEs",
+        "upfThroughput": "UPF throughput",
+        "nfsUp": "NFs up"
+      }
+    },
+    "alarms": {
+      "title": "Alarms",
+      "filters": {
+        "all": "All",
+        "critical": "Critical",
+        "major": "Major",
+        "minor": "Minor",
+        "warning": "Warning",
+        "info": "Info",
+        "cleared": "Cleared"
+      },
+      "cols": {
+        "severity": "Severity",
+        "raised": "Raised",
+        "source": "Source",
+        "probableCause": "Probable cause",
+        "specificProblem": "Specific problem",
+        "ack": "Ack",
+        "actions": "Actions"
+      },
+      "ackDialog": {
+        "title": "Acknowledge alarm",
+        "body": "Add a note describing what you're doing. The action is recorded in the audit log.",
+        "note": "Note",
+        "confirm": "Acknowledge"
+      },
+      "clearDialog": {
+        "title": "Clear alarm",
+        "body": "Clearing an alarm tells the fault MnS that the underlying condition is resolved. This emits notifyClearedAlarm.",
+        "reason": "Reason",
+        "confirm": "Clear"
+      }
+    },
+    "performance": {
+      "title": "Performance",
+      "dashboards": {
+        "bss": "BSS overview",
+        "slice": "Per-slice KPI",
+        "mns": "MnS health"
+      }
+    },
+    "slices": {
+      "title": "Slices",
+      "subtitle": "Per-S-NSSAI health"
+    },
+    "topology": {
+      "title": "Topology",
+      "subtitle": "5G core NF state from NRF + NRM"
+    },
+    "tests": {
+      "title": "Service tests"
+    },
+    "problems": {
+      "title": "Service problems"
+    }
+  }
+}

@@ -1,0 +1,178 @@
+# dev overlay — single-zone clusters, lean replicas, autosync.
+
+global:
+  imageRegistry: ghcr.io/makemytechnology
+  core:
+    nrf:  { url: http://nrf.5gc-dev.svc.cluster.local:8080 }
+    udr:  { url: http://udr.5gc-dev.svc.cluster.local:8080 }
+    udm:  { url: http://udm.5gc-dev.svc.cluster.local:8080 }
+    chf:  { url: http://chf.5gc-dev.svc.cluster.local:8080 }
+
+provisioning-gateway:
+  enabled: true
+  replicaCount: 1
+  podDisruptionBudget:
+    enabled: false
+  autoscaling:
+    enabled: false
+  resources:
+    requests: { cpu: 50m,  memory: 64Mi }
+    limits:   { cpu: 500m, memory: 256Mi }
+  topologySpreadConstraints: []
+  config:
+    south:
+      nudr: { url: http://udr.5gc-dev.svc.cluster.local:8080, timeout: 5s, retries: 1 }
+      nudm: { url: http://udm.5gc-dev.svc.cluster.local:8080, timeout: 5s, retries: 1 }
+    reconciler:
+      enabled: false   # noise in dev — flip on when actually testing drift
+
+charging-mediation:
+  enabled: true
+  online:
+    replicaCount: 1
+    autoscaling: { enabled: false }
+    podDisruptionBudget: { enabled: false }
+    resources:
+      requests: { cpu: 100m, memory: 128Mi }
+      limits:   { cpu: 500m, memory: 256Mi }
+    topologySpreadConstraints: []
+  offline:
+    replicaCount: 0   # offline CDR leg not implemented in Phase-1
+    autoscaling: { enabled: false }
+    podDisruptionBudget: { enabled: false }
+    resources:
+      requests: { cpu: 50m,  memory: 128Mi }
+      limits:   { cpu: 500m, memory: 512Mi }
+    topologySpreadConstraints: []
+
+mns-northbound:
+  enabled: true
+  replicaCount: 1
+  podDisruptionBudget: { enabled: false }
+  autoscaling: { enabled: false }
+  persistence:
+    enabled: false   # avoid PVC in dev; perf-files go to emptyDir
+  resources:
+    requests: { cpu: 50m,  memory: 128Mi }
+    limits:   { cpu: 500m, memory: 512Mi }
+  topologySpreadConstraints: []
+
+intent-oss:
+  enabled: true
+  replicaCount: 1
+  podDisruptionBudget: { enabled: false }
+  autoscaling: { enabled: false }
+  persistence:
+    enabled: false   # embedded store on emptyDir is fine in dev
+  resources:
+    requests: { cpu: 50m,  memory: 64Mi }
+    limits:   { cpu: 500m, memory: 256Mi }
+  topologySpreadConstraints: []
+  config:
+    assessment:
+      evaluationInterval: "30s"   # fast feedback while iterating
+    conflicts:
+      policy: "reject"
+
+service-ordering:
+  enabled: true
+  replicaCount: 1
+  podDisruptionBudget: { enabled: false }
+  autoscaling: { enabled: false }
+  persistence:
+    enabled: false   # embedded store on emptyDir is fine in dev
+  resources:
+    requests: { cpu: 50m,  memory: 64Mi }
+    limits:   { cpu: 500m, memory: 256Mi }
+  topologySpreadConstraints: []
+
+event-management:
+  enabled: true
+  replicaCount: 1
+  podDisruptionBudget: { enabled: false }
+  autoscaling: { enabled: false }
+  persistence:
+    enabled: false   # replay buffer on emptyDir is fine in dev
+  resources:
+    requests: { cpu: 50m,  memory: 128Mi }
+    limits:   { cpu: 500m, memory: 512Mi }
+  topologySpreadConstraints: []
+  config:
+    buffer: { retention: "24h", maxEvents: 100000 }
+  networkPolicy:
+    ingress:
+      fromNamespaces: [bss-oss, 5gc-dev, argocd]
+
+service-catalog:
+  enabled: true
+  replicaCount: 1
+  podDisruptionBudget: { enabled: false }
+  autoscaling: { enabled: false }
+  persistence:
+    enabled: false   # embedded store on emptyDir is fine in dev
+  resources:
+    requests: { cpu: 25m,  memory: 64Mi }
+    limits:   { cpu: 250m, memory: 256Mi }
+  topologySpreadConstraints: []
+
+service-inventory:
+  enabled: true
+  replicaCount: 1
+  podDisruptionBudget: { enabled: false }
+  autoscaling: { enabled: false }
+  persistence:
+    enabled: false   # embedded store on emptyDir is fine in dev
+  resources:
+    requests: { cpu: 50m,  memory: 64Mi }
+    limits:   { cpu: 500m, memory: 256Mi }
+  topologySpreadConstraints: []
+
+product-catalog:
+  enabled: true
+  replicaCount: 1
+  podDisruptionBudget: { enabled: false }
+  autoscaling: { enabled: false }
+  persistence:
+    enabled: false   # embedded store on emptyDir is fine in dev
+  resources:
+    requests: { cpu: 25m,  memory: 64Mi }
+    limits:   { cpu: 250m, memory: 256Mi }
+  topologySpreadConstraints: []
+
+product-ordering:
+  enabled: true
+  replicaCount: 1
+  podDisruptionBudget: { enabled: false }
+  autoscaling: { enabled: false }
+  persistence:
+    enabled: false   # embedded store on emptyDir is fine in dev
+  resources:
+    requests: { cpu: 50m,  memory: 64Mi }
+    limits:   { cpu: 500m, memory: 256Mi }
+  topologySpreadConstraints: []
+
+exporters:
+  enabled: false  # observability stack deferred on the dev kind cluster
+  alertmanager:
+    config:
+      receivers:
+        slack:     { enabled: false }
+        pagerduty: { enabled: false }
+
+portal:
+  enabled: false   # no published image yet — enable after the portal build lands
+  replicaCount: 1
+  podDisruptionBudget: { enabled: false }
+  ingress:
+    enabled: true
+    hosts:
+      - host: portal.dev.local
+        paths: [{ path: /, pathType: Prefix }]
+  resources:
+    requests: { cpu: 50m,  memory: 128Mi }
+    limits:   { cpu: 500m, memory: 384Mi }
+  topologySpreadConstraints: []
+  config:
+    grafanaOrigin: "http://grafana.observability.svc.cluster.local"
+    prometheusUrl: "http://prometheus-operated.observability.svc.cluster.local:9090"
+    mnsNorthboundUrl: "http://mns-northbound.bss-oss.svc.cluster.local:8080"

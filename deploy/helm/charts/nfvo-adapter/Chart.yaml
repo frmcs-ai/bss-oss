@@ -1,0 +1,25 @@
+apiVersion: v2
+name: nfvo-adapter
+description: |
+  K8s-native NFVO adapter exposing NF (network function) lifecycle
+  over the Kubernetes apps/v1 API + the Argo CD Application API under
+  /nfvo/v1. Backs the portal deploy GUI (scale / sync / rollback). An
+  "Os-Ma-nfvo"-style lifecycle surface adapted onto GitOps — NOT a full
+  ETSI SOL 005 NS/VNF LCM implementation.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.27.0-0"
+keywords:
+  - 5g
+  - oss
+  - nfvo
+  - lifecycle
+  - argocd
+  - sol005
+home: https://github.com/makemytechnology/mmt-studio-bss-oss
+sources:
+  - https://github.com/makemytechnology/mmt-studio-bss-oss/tree/main/impl/oss/nfvo-adapter
+maintainers:
+  - name: MakeMyTechnology
+    email: support@makemytechnology.com

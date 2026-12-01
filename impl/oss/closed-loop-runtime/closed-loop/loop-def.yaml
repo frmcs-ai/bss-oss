@@ -1,0 +1,24 @@
+# ZSM closed-loop definition — assurance triage loop.
+loop:
+  id: assurance-triage
+  owner: closed-loop-runtime
+  standards:
+    - ref: "ETSI GS ZSM 009-1 v1.1.1"
+      clause: "closed-loop enablers (goal, escalation)"
+    - ref: "ETSI GS ZSM 009-2 v1.1.1"
+      clause: "solution pattern: SLS assurance loop — triage stage"
+  anMaturityTarget: "L2"   # IG1218 — assisted: classify + ticket; no automated remediation yet
+  stages:
+    monitor:
+      source: "TMF688 spine hub subscription (single spine, no side channels)"
+    analyze:
+      method: "rule match: event family + severity threshold"
+      rules: "cmd config .rules (defaults in src/loop DefaultRules)"
+    decide:
+      policy: "ticket-or-ignore; sourceRef dedup prevents re-ticketing"
+    act:
+      targets:
+        - "TMF724 incident with the triggering event as evidence"
+      nextAuthorityStep: "bounded MnS remediation (modifyMOIAttributes) — L3, deliberately absent in Phase-1"
+  reporting:
+    events: "IncidentCreateEvent / IncidentStateChangeEvent from incident-management"

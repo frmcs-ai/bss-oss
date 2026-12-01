@@ -1,0 +1,56 @@
+# Auto-discovers component subcharts under deploy/helm/charts/ and
+# creates one Argo Application per. The umbrella chart is excluded
+# (it's deployed as a whole via per-env.yaml).
+#
+# To onboard a new component:
+#   1. Add a new chart under deploy/helm/charts/<name>/
+#   2. Commit + push — this generator picks it up on the next reconcile.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: mmt-bss-oss-components
+  namespace: argocd
+spec:
+  generators:
+    - git:
+        repoURL: https://github.com/makemytechnology/mmt-studio-bss-oss.git
+        revision: main
+        directories:
+          - path: deploy/helm/charts/*
+          - path: deploy/helm/charts/mmt-bss-oss
+            exclude: true
+  template:
+    metadata:
+      name: 'mmt-{{path.basename}}-dev'
+      finalizers:
+        - resources-finalizer.argocd.argoproj.io
+      labels:
+        mmt.studio/component: '{{path.basename}}'
+        mmt.studio/env: dev
+    spec:
+      project: mmt-bss-oss
+      source:
+        repoURL: https://github.com/makemytechnology/mmt-studio-bss-oss.git
+        targetRevision: main
+        path: '{{path}}'
+        helm:
+          releaseName: '{{path.basename}}'
+          valueFiles:
+            - ../../../values/dev.yaml
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: bss-oss
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+          - ServerSideApply=true
+          - ApplyOutOfSyncOnly=true
+        retry:
+          limit: 5
+          backoff:
+            duration: 10s
+            factor: 2
+            maxDuration: 5m

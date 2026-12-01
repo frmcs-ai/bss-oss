@@ -1,0 +1,123 @@
+{{- if .Values.prometheusRules.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "exporters.fullname" . }}-alerts
+  namespace: {{ include "exporters.namespace" . }}
+  labels:
+    {{- include "exporters.labels" . | nindent 4 }}
+    {{- with .Values.prometheusRules.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  groups:
+    - name: mmt.bss-oss.alerts.bss
+      interval: 30s
+      rules:
+        - alert: ChargingOnlineLatencyHigh
+          # Online (prepaid) is the revenue surface — p99 > 100 ms
+          # for >5 min is a real degradation.
+          expr: |
+            histogram_quantile(0.99,
+              sum by (le) (rate(charging_mediation_nchf_ccr_duration_seconds_bucket{path="online"}[5m]))
+            ) > 0.1
+          for: 5m
+          labels:
+            severity: critical
+            component: charging-mediation
+            ts28545_probable_cause: "performanceDegraded"
+          annotations:
+            summary: "Online charging CCR p99 above 100 ms"
+            description: |
+              Online CCR p99 latency is {{`{{ $value }}`}}s (budget 100ms). Prepaid
+              authorisations are slowing — risk of dropped sessions and
+              customer-visible interruptions.
+            runbook_url: "https://runbooks.internal/charging-online-latency"
+
+        - alert: ChargingOnlineErrorRateHigh
+          expr: |
+            sum(rate(charging_mediation_nchf_ccr_total{path="online",code!~"2.."}[5m]))
+            /
+            sum(rate(charging_mediation_nchf_ccr_total{path="online"}[5m])) > 0.01
+          for: 10m
+          labels:
+            severity: critical
+            component: charging-mediation
+            ts28545_probable_cause: "applicationSubsystemFailure"
+          annotations:
+            summary: "Online charging CCR error rate above 1%"
+            description: "More than 1% of online CCRs are failing for 10m."
+
+        - alert: ChargingOfflineCdrBacklog
+          expr: charging_mediation_cdr_backlog > 100000
+          for: 15m
+          labels:
+            severity: warning
+            component: charging-mediation
+            ts28545_probable_cause: "thresholdCrossed"
+          annotations:
+            summary: "Offline CDR backlog above 100k"
+            description: "Postpaid mediation is falling behind on CDR ingest."
+
+        - alert: ProvisioningGatewayActivationErrors
+          expr: |
+            sum(rate(provisioning_gateway_tmf664_total{code!~"2.."}[5m]))
+            /
+            sum(rate(provisioning_gateway_tmf664_total[5m])) > 0.05
+          for: 10m
+          labels:
+            severity: critical
+            component: provisioning-gateway
+            ts28545_probable_cause: "subscriberDataInconsistency"
+          annotations:
+            summary: "TMF664 activations failing above 5%"
+            description: "BSS-driven provisioning into the 5G core is degraded."
+
+        - alert: ProvisioningGatewayDriftDetected
+          expr: increase(provisioning_gateway_drift_total[15m]) > 0
+          for: 0m
+          labels:
+            severity: warning
+            component: provisioning-gateway
+            ts28545_probable_cause: "subscriberDataInconsistency"
+          annotations:
+            summary: "Subscriber-data drift between TMF inventory and Nudr"
+            description: "Reconciler emitted at least one drift event in the last 15m."
+
+    - name: mmt.bss-oss.alerts.oss
+      interval: 30s
+      rules:
+        - alert: MnSNorthboundDown
+          expr: up{job=~".*mns-northbound.*"} == 0
+          for: 5m
+          labels:
+            severity: critical
+            component: mns-northbound
+            ts28545_probable_cause: "lossOfRemoteCommunication"
+          annotations:
+            summary: "mns-northbound MnS producer is down"
+
+        - alert: AlarmCacheNearCapacity
+          expr: mns:alarm_cache_used_ratio > 0.9
+          for: 5m
+          labels:
+            severity: warning
+            component: mns-northbound
+            ts28545_probable_cause: "thresholdCrossed"
+          annotations:
+            summary: "Fault MnS alarm cache > 90% full"
+
+    - name: mmt.bss-oss.alerts.core
+      interval: 30s
+      rules:
+        - alert: FiveGCoreNFDown
+          expr: nf:up:by_nf == 0
+          for: 3m
+          labels:
+            severity: critical
+            component: "{{`{{ $labels.nf }}`}}"
+            ts28545_probable_cause: "underlyingResourceUnavailable"
+          annotations:
+            summary: "5G core NF {{`{{ $labels.nf }}`}} unreachable"
+            description: "All scrape targets for {{`{{ $labels.nf }}`}} in {{`{{ $labels.namespace }}`}} report down."
+{{- end }}

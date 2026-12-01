@@ -1,0 +1,47 @@
+{{- if .Values.logs.promtail.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "exporters.fullname" . }}-promtail
+  namespace: {{ include "exporters.namespace" . }}
+  labels:
+    {{- include "exporters.labels" . | nindent 4 }}
+data:
+  # Drop-in scrape config for the cluster's Promtail DaemonSet.
+  # Tail it from $.Values.config.snippets.scrapeConfigs[] in the
+  # promtail subchart, or merge directly into promtail.yaml.
+  scrape-mmt.yaml: |
+    - job_name: mmt-bss-oss-json
+      pipeline_stages:
+        - cri: {}
+        - json:
+            expressions:
+              level:      level
+              ts:         ts
+              msg:        msg
+              traceId:    traceId
+              spanId:     spanId
+              component:  component
+              tenant:     tenant
+        - labels:
+            level:
+            component:
+            tenant:
+        - timestamp:
+            source: ts
+            format: RFC3339Nano
+      kubernetes_sd_configs:
+        - role: pod
+      relabel_configs:
+        - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_part_of]
+          regex: mmt-bss-oss
+          action: keep
+        - source_labels: [__meta_kubernetes_namespace]
+          target_label: namespace
+        - source_labels: [__meta_kubernetes_pod_name]
+          target_label: pod
+        - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name]
+          target_label: app
+        - source_labels: [__meta_kubernetes_pod_label_mmt_studio_path]
+          target_label: path
+{{- end }}
